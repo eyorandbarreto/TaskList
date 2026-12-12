@@ -1,8 +1,8 @@
 /* Lista - Service Worker
-   Versão 1.2.1 - 11/12/2026
+   Versão 1.3.0 - 11/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v1.2.1';
+const CACHE = 'lista-v1.3.0';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -63,16 +63,17 @@ self.addEventListener('notificationclick', event => {
   const n = event.notification;
   const action = event.action || 'abrir';
   const id = (n.data && n.data.id) || '';
+  const sid = (n.data && n.data.sid) || '';
   n.close();
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
     if (all.length) {
       const c = all[0];
-      c.postMessage({type: 'notif', action, id});
+      c.postMessage({type: 'notif', action, id, sid});
       try { await c.focus(); } catch (e) { /* alguns navegadores não permitem foco */ }
       return;
     }
-    const q = id ? '?acao=' + encodeURIComponent(action) + '&id=' + encodeURIComponent(id) : '';
+    const q = id ? '?acao=' + encodeURIComponent(action) + '&id=' + encodeURIComponent(id) + (sid ? '&sid=' + encodeURIComponent(sid) : '') : '';
     await self.clients.openWindow('./' + q);
   })());
 });
