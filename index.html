@@ -512,6 +512,10 @@ html[data-dark="1"] .sc-open,html[data-dark="1"] .lnk-go b{color:var(--navy)}
 .so-head{display:flex;align-items:flex-start;gap:10px}
 .so-head .ck{margin-top:4px;width:22px;height:22px;flex:none}
 .so-fold{width:34px;height:34px;flex:none;color:var(--muted)}
+.so-det{background:var(--bg);border-radius:50%;color:var(--navy)}
+.so-det svg{transition:transform .15s}
+.so-det.off svg{transform:rotate(-90deg)}
+.td-rows[hidden]{display:none}
 .fld{border-radius:10px;cursor:pointer}
 .fld.so-title{flex:1;min-width:0;font-size:calc(17px * var(--fs,1));font-weight:700;line-height:1.3;padding:4px 6px;word-break:break-word}
 .so-title-in{width:100%;border:1px solid var(--teal);border-radius:8px;padding:6px 8px;font:inherit;font-size:max(16px,calc(17px * var(--fs,1)))!important;font-weight:700;resize:none;background:var(--white);color:inherit;outline:none;overflow:hidden}
@@ -719,7 +723,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1209,7 +1213,7 @@ function addFromText(text, opts = {}) {
 }
 
 /* ---------- Estado de interface ---------- */
-const ui = {view:'todas', dfil:'todas', subSel:null, subOpen:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false};
+const ui = {view:'todas', dfil:'todas', subSel:null, subOpen:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false, detHide:false};
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isMobile = () => matchMedia('(max-width: 899px)').matches;
@@ -1816,12 +1820,13 @@ function renderDetail(force) {
       <input class="ck" type="checkbox" data-tck="1" ${t.done ? 'checked' : ''} aria-label="Concluir tarefa">
       <div class="td-title"><label class="sr" for="dTitle">Título</label>
         <textarea class="d-title" id="dTitle" rows="1" data-f="title" placeholder="Título da tarefa">${esc(t.title)}</textarea></div>
+      <button class="icon-btn so-fold so-det ${ui.detHide ? 'off' : ''}" type="button" data-d="fold" aria-expanded="${!ui.detHide}" aria-label="${ui.detHide ? 'Mostrar detalhes' : 'Recolher detalhes'}" title="${ui.detHide ? 'Mostrar detalhes' : 'Recolher detalhes'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       <button class="icon-btn so-fold" type="button" data-d="close" aria-label="Recolher tarefa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
     </div>
     <div class="seg" role="group" aria-label="Prioridade">
       ${['baixa', 'media', 'alta'].map(p => `<button type="button" class="${p}" data-p="${p}" aria-pressed="${t.priority === p}">${PRIO_LABEL[p]}</button>`).join('')}
     </div>
-    <div class="td-rows">
+    <div class="td-rows" ${ui.detHide ? 'hidden' : ''}>
       ${tfldHTML(t, 'date', false)}${tfldHTML(t, 'time', false)}${tfldHTML(t, 'reminderMin', false)}${tfldHTML(t, 'recur', false)}${tfldHTML(t, 'listId', false)}
       <div class="fld tags-row"><span class="fl">Etiquetas</span><div class="tg-body">
         <div class="tag-assigned">${t.tags.map(id => `<span class="tg-chip"><span class="nm">${esc(pathLabel(id))}</span><button class="rm" type="button" data-tagrm="${id}" aria-label="Remover etiqueta ${esc(pathLabel(id))}">${I.xs}</button></span>`).join('') || '<span class="muted-s">Nenhuma etiqueta nesta tarefa.</span>'}</div>
@@ -2466,7 +2471,8 @@ detail.addEventListener('click', e => {
   if (edEl && !inEd) { if (edEl.dataset.tedit) openTEdit(edEl.dataset.tedit); else openEdit(edEl.dataset.edit); return; }
   const d = e.target.closest('[data-d]');
   if (d && d.tagName === 'BUTTON') {
-    if (d.dataset.d === 'close') closeDetail();
+    if (d.dataset.d === 'fold') { ui.detHide = !ui.detHide; renderDetail(true); }
+    else if (d.dataset.d === 'close') closeDetail();
     else if (d.dataset.d === 'delete') deleteTask(t.id);
     else if (d.dataset.d === 'toggle') toggleTask(t.id);
     else if (d.dataset.d === 'subclose') { ui.subOpen = null; renderDetail(true); }
