@@ -1,8 +1,8 @@
 /* Lista - Service Worker
-   Versão 1.3.0 - 11/12/2026
+   Versão 1.3.1 - 12/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v1.3.0';
+const CACHE = 'lista-v1.3.1';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {

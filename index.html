@@ -466,6 +466,35 @@ html[data-dark="1"] .swatches span{border-color:var(--white)}
 .t-title{text-align-last:left}
 .sc-edit input[type=date]{flex:1 1 140px}.sc-edit input[type=time]{flex:1 1 110px}.sc-edit select{flex:1 1 100%}
 html[data-dark="1"] .tile.vid{background-color:#3A3F45}
+
+/* v1.3.1: cards de subtarefa simples + folha de detalhes */
+.sub-card{align-items:center;padding:10px 12px;border:none;background:var(--bg)}
+.sub-card .ck{margin:0}
+.sc-open{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left;border:none;background:none;padding:2px 0;color:inherit;cursor:pointer}
+.sc-cover{display:block;width:100%;height:110px;border-radius:10px;background-size:cover;background-position:center;background-color:var(--seg);margin-bottom:3px}
+.sc-t{font-size:15px;font-weight:600;line-height:1.3;text-align:left;word-break:break-word}
+.sub-card.done .sc-t{text-decoration:line-through;color:var(--soft)}
+.sc-ic{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:var(--muted)}
+.sc-ic .ic{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700}
+.sc-ic svg{width:14px;height:14px}
+.sheet{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;justify-content:center}
+.sh-in{width:100%;max-width:640px;height:100%;background:var(--white);display:flex;flex-direction:column;min-height:0}
+.sh-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(14px + var(--st)) 20px 20px;display:flex;flex-direction:column;gap:16px}
+.sh-body>*{flex-shrink:0}
+.sheet .d-bar{position:static;margin:0;flex:none}
+.chk-row{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:700}
+.chk-row .ck{width:26px;height:26px;accent-color:var(--green)}
+.lnk-list{display:flex;flex-direction:column;gap:8px}
+.lnk-row{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:12px;padding:4px 4px 4px 12px}
+.lnk-go{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:none;background:none;text-align:left;padding:8px 0;color:var(--deep)}
+.lnk-go span{min-width:0;display:flex;flex-direction:column}
+.lnk-go b{font-size:15px;font-weight:700;color:var(--navy)}
+.lnk-go i{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.att-it{min-width:0;display:flex;flex-direction:column;gap:5px}
+.att-grid .tile{width:100%;height:auto;aspect-ratio:1;border-radius:12px;font-size:15px}
+.att-nm{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-dark="1"] .sc-open,html[data-dark="1"] .lnk-go b{color:var(--navy)}
 </style>
 </head>
 <body>
@@ -594,17 +623,17 @@ html[data-dark="1"] .tile.vid{background-color:#3A3F45}
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
-<input type="file" id="importFile" accept="application/json,.json" hidden>
+<input type="file" id="importFile" hidden>
 
 <script>
 'use strict';
 /* =====================================================================
    Lista - To Do List offline com voz e lembretes
-   Versão 1.3.0 - 11/12/2026
+   Versão 1.3.1 - 12/12/2026
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -722,11 +751,11 @@ function migrateTags(d) {
   d.tags = d.tags.filter(x => x && x.name && lids.has(x.listId));
 }
 function newSub(text) {
-  return {id:uid(), text:text || '', done:false, doneAt:0, date:'', time:'', reminderMin:-1, notifiedFor:'', snoozeUntil:0, links:[], attachments:[]};
+  return {id:uid(), text:text || '', done:false, doneAt:0, date:'', time:'', reminderMin:-1, notifiedFor:'', snoozeUntil:0, notes:'', links:[], attachments:[]};
 }
 // v1.3.0: subtarefas ganham data, hora, lembrete, links e anexos. Anexos antigos da tarefa viram uma subtarefa "Anexos".
 function migrateSubs(t) {
-  t.subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
+  t.subtasks = (Array.isArray(t.subtasks) ? t.subtasks : []).filter(x => x && typeof x === 'object');
   t.subtasks.forEach(x => {
     if (!x.id) x.id = uid();
     if (x.done == null) x.done = false;
@@ -735,6 +764,7 @@ function migrateSubs(t) {
     if (x.reminderMin == null) x.reminderMin = -1;
     if (!x.notifiedFor) x.notifiedFor = '';
     if (!x.snoozeUntil) x.snoozeUntil = 0;
+    if (x.notes == null) x.notes = '';
     if (!Array.isArray(x.links)) x.links = [];
     if (!Array.isArray(x.attachments)) x.attachments = [];
   });
@@ -767,11 +797,25 @@ function load() {
     migrateTags(d);
     d.v = 2;
     const tagIds = new Set(d.tags.map(x => x.id));
-    d.tasks.forEach(t => { t.tags = (t.tags || []).filter(id => tagIds.has(id)); migrateSubs(t); if (t.reminderMin == null) t.reminderMin = -1; if (!t.recur) t.recur = 'none'; if (!t.priority) t.priority = 'media'; });
+    const good = [];
+    d.tasks.forEach(t => {
+      try {
+        if (!t || typeof t !== 'object') throw new Error('tarefa inválida');
+        if (!t.id) t.id = uid();
+        t.title = String(t.title == null ? '' : t.title); t.notes = String(t.notes == null ? '' : t.notes);
+        t.date = t.date || ''; t.time = t.time || '';
+        t.tags = (Array.isArray(t.tags) ? t.tags : []).filter(id => tagIds.has(id)); migrateSubs(t);
+        if (t.reminderMin == null) t.reminderMin = -1; if (!t.recur) t.recur = 'none'; if (!t.priority) t.priority = 'media';
+        if (!d.lists.find(l => l.id === t.listId)) t.listId = d.lists[0].id;
+        good.push(t);
+      } catch (e) { loadSkipped++; }
+    });
+    d.tasks = good;
     if (!d.lists.find(l => l.id === d.settings.defaultList)) d.settings.defaultList = d.lists[0].id;
     return d;
-  } catch (e) { console.warn('Falha ao ler dados', e); return null; }
+  } catch (e) { console.warn('Falha ao ler dados', e); loadErr = String(e && e.message || e); return null; }
 }
+let loadSkipped = 0, loadErr = '';
 let db = null;
 db = load() || seed();
 const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -1079,7 +1123,7 @@ function addFromText(text, opts = {}) {
 }
 
 /* ---------- Estado de interface ---------- */
-const ui = {view:'hoje', subSel:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false};
+const ui = {view:'hoje', subSel:null, subOpen:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false};
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isMobile = () => matchMedia('(max-width: 899px)').matches;
@@ -1454,6 +1498,53 @@ function targetLabel(t) {
   const id = selSubId(t), x = t.subtasks.find(y => y.id === id);
   return x ? esc(x.text || 'Subtarefa sem nome') : 'nova subtarefa "' + esc(t.title || 'Anexos') + '"';
 }
+function barHTML(t, x) {
+  const label = x ? esc(x.text || 'Subtarefa sem nome') : targetLabel(t);
+  return `<div class="d-bar">
+      <div class="d-tgt">Anexar em: <b class="dTgt">${label}</b></div>
+      <div class="att-busy" hidden>Salvando anexo...</div>
+      <div class="d-tools">
+        <label>${I.camera}Foto<input class="sr" type="file" accept="image/*" capture="environment" data-att="camera"></label>
+        <label>${I.image}Galeria<input class="sr" type="file" accept="image/*,video/*" multiple data-att="gallery"></label>
+        <label>${I.file}Arquivo<input class="sr" type="file" multiple data-att="file"></label>
+        <button type="button" data-d="addlink">${I.link.replace('width="12" height="12"', 'width="16" height="16"')}Link</button>
+      </div>
+      ${x ? '' : `<div class="d-btns">
+        <button class="btn ghost" type="button" data-d="delete">Excluir</button>
+        <button class="btn primary" type="button" data-d="toggle">${t.done ? 'Reabrir tarefa' : (t.recur !== 'none' ? 'Concluir e repetir' : 'Concluir tarefa')}</button>
+      </div>`}
+    </div>`;
+}
+// Detalhes da subtarefa (abre ao tocar no card)
+function subSheetHTML(t) {
+  const i = t.subtasks.findIndex(y => y.id === ui.subOpen); if (i < 0) return '';
+  const x = t.subtasks[i];
+  const atts = (x.attachments || []).map(a => `<div class="att-it">${tileHTML(a)}<span class="att-nm">${esc(a.name)}</span></div>`).join('');
+  const lnks = (x.links || []).map(l => `<div class="lnk-row"><button type="button" class="lnk-go" data-lnk="${l.id}">${sv(P.link, 18, 2)}<span><b>${esc(l.host || l.url)}</b><i>${esc(l.url)}</i></span></button><button type="button" class="icon-btn" data-lnkdel="${l.id}" aria-label="Remover link">${I.x}</button></div>`).join('');
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Subtarefa"><div class="sh-in">
+    <div class="sh-body">
+      <div class="d-head">
+        <button class="icon-btn" type="button" data-d="subclose" aria-label="Voltar">${I.x}</button>
+        <span class="d-status">Subtarefa de ${esc(t.title)}</span>
+        <button class="icon-btn" type="button" data-s="del" data-i="${i}" aria-label="Excluir subtarefa">${I.trash}</button>
+      </div>
+      <label class="sr" for="subTitle">Texto da subtarefa</label>
+      <textarea class="d-title" id="subTitle" rows="1" data-sf="text" data-i="${i}" placeholder="Subtarefa">${esc(x.text)}</textarea>
+      <label class="chk-row"><input class="ck" type="checkbox" data-s="toggle" data-i="${i}" ${x.done ? 'checked' : ''}> Concluída</label>
+      <div class="fields">
+        <label class="field"><span>Data</span><input type="date" data-sf="date" data-i="${i}" value="${esc(x.date)}"></label>
+        <label class="field"><span>Hora</span><input type="time" data-sf="time" data-i="${i}" value="${esc(x.time)}"></label>
+        <label class="field full"><span>Lembrete</span><select data-sf="reminderMin" data-i="${i}">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${x.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      </div>
+      ${x.date ? `<button class="linkbtn" type="button" data-sclear="${i}">Sem data</button>` : ''}
+      <label class="field full d-desc"><span>Descrição</span><textarea data-sf="notes" data-i="${i}" rows="3" placeholder="Anotações desta subtarefa...">${esc(x.notes)}</textarea></label>
+      ${lnks ? `<div><div class="sec-title"><span>Links</span><span>${(x.links || []).length}</span></div><div class="lnk-list">${lnks}</div></div>` : ''}
+      ${atts ? `<div><div class="sec-title"><span>Anexos</span><span>${(x.attachments || []).length}</span></div><div class="att-grid">${atts}</div></div>` : ''}
+      ${!lnks && !atts ? '<p class="muted-s">Nenhum anexo ou link. Use os botões abaixo para adicionar.</p>' : ''}
+    </div>
+    ${barHTML(t, x)}
+  </div></div>`;
+}
 function renderDetail(force) {
   const el = $('#detail');
   const t = ui.sel && find(ui.sel);
@@ -1470,21 +1561,23 @@ function renderDetail(force) {
   const cfgOpen = !!db.settings.cfgOpen;
   const selId = selSubId(t);
   const created = new Date(t.createdAt).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
-  const subCard = (x, i) => `<div class="sub-card ${x.done ? 'done' : ''} ${x.id === selId ? 'sel' : ''}" data-sid="${x.id}">
+  const subCard = (x, i) => {
+    const cover = (x.attachments || []).find(a => a.kind === 'image' && a.thumb);
+    const na = (x.attachments || []).length, nl = (x.links || []).length;
+    const ic = [];
+    const ch = subChipsHTML(x); if (ch) ic.push(ch);
+    if (x.notes) ic.push(`<span class="ic" title="Tem descrição">${I.note}</span>`);
+    if (na) ic.push(`<span class="ic" title="Anexos">${I.clip}${na}</span>`);
+    if (nl) ic.push(`<span class="ic" title="Links">${I.link}${nl}</span>`);
+    return `<div class="sub-card ${x.done ? 'done' : ''}" data-sid="${x.id}">
       <input class="ck" type="checkbox" data-s="toggle" data-i="${i}" ${x.done ? 'checked' : ''} aria-label="Concluir subtarefa">
-      <div class="sc-main">
-        <input class="sub-txt" type="text" data-s="edit" data-i="${i}" value="${esc(x.text)}" aria-label="Texto da subtarefa" placeholder="Subtarefa">
-        <div class="sc-chips">${subChipsHTML(x)}</div>
-        <div class="sc-edit">
-          <input type="date" data-sf="date" data-i="${i}" value="${esc(x.date)}" aria-label="Data da subtarefa">
-          <input type="time" data-sf="time" data-i="${i}" value="${esc(x.time)}" aria-label="Hora da subtarefa">
-          <select data-sf="reminderMin" data-i="${i}" aria-label="Lembrete da subtarefa">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${x.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
-          ${x.date ? `<button class="linkbtn" type="button" data-sclear="${i}">Sem data</button>` : ''}
-        </div>
-        <div class="tiles">${subTilesHTML(x, x.id === selId)}</div>
-      </div>
-      <button class="icon-btn sc-del" type="button" data-s="del" data-i="${i}" aria-label="Remover subtarefa">${I.x}</button>
+      <button class="sc-open" type="button" data-subopen="${x.id}" aria-label="Abrir subtarefa ${esc(x.text)}">
+        ${cover ? `<span class="sc-cover" style="background-image:url(${cover.thumb})"></span>` : ''}
+        <span class="sc-t">${esc(x.text || 'Subtarefa sem nome')}</span>
+        ${ic.length ? `<span class="sc-ic">${ic.join('')}</span>` : ''}
+      </button>
     </div>`;
+  };
   el.innerHTML = `
     <div class="d-head">
       <button class="icon-btn" type="button" data-d="close" aria-label="Fechar detalhe">${I.x}</button>
@@ -1533,26 +1626,14 @@ function renderDetail(force) {
       <form class="sub-add" data-d="addsub" style="margin-top:8px"><label class="sr" for="subNew">Nova subtarefa</label><input id="subNew" type="text" placeholder="+ Adicionar subtarefa" autocomplete="off" enterkeyhint="done"><button class="sub-plus" type="submit" aria-label="Adicionar subtarefa">${I.plus}</button></form>
     </div>
     <div class="d-foot">Criada em ${created}${t.streak ? ' - concluída ' + plural(t.streak, 'vez', 'vezes') : ''}</div>
-    <div class="d-bar">
-      <div class="d-tgt">Anexar em: <b id="dTgt">${targetLabel(t)}</b></div>
-      <div class="att-busy" id="attBusy" hidden>Salvando anexo...</div>
-      <div class="d-tools">
-        <label>${I.camera}Foto<input class="sr" type="file" accept="image/*" capture="environment" data-att="camera"></label>
-        <label>${I.image}Galeria<input class="sr" type="file" accept="image/*,video/*" multiple data-att="gallery"></label>
-        <label>${I.file}Arquivo<input class="sr" type="file" multiple data-att="file"></label>
-        <button type="button" data-d="addlink">${I.link.replace('width="12" height="12"', 'width="16" height="16"')}Link</button>
-      </div>
-      <div class="d-btns">
-        <button class="btn ghost" type="button" data-d="delete">Excluir</button>
-        <button class="btn primary" type="button" data-d="toggle">${t.done ? 'Reabrir tarefa' : (t.recur !== 'none' ? 'Concluir e repetir' : 'Concluir tarefa')}</button>
-      </div>
-    </div>`;
-  autosize($('#dTitle')); autosize(el.querySelector('.d-desc textarea'));
+    ${barHTML(t, null)}
+    ${ui.subOpen ? subSheetHTML(t) : ''}`;
+  autosize($('#dTitle')); autosize(el.querySelector('.d-desc textarea')); autosize(el.querySelector('.sheet .d-title'));
   if (keepScroll) el.scrollTop = keepScroll;
 }
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
-function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; renderContent(); renderDetail(true); if (isMobile()) $('#detail').scrollTop = 0; }
-function closeDetail() { ui.sel = null; ui.subSel = null; renderContent(); renderDetail(); }
+function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; renderContent(); renderDetail(true); if (isMobile()) $('#detail').scrollTop = 0; }
+function closeDetail() { ui.sel = null; ui.subSel = null; ui.subOpen = null; renderContent(); renderDetail(); }
 
 /* ---------- Ações ---------- */
 function toggleTask(id, silent) {
@@ -1853,21 +1934,34 @@ async function exportBackup(withFiles) {
 }
 function importBackup(file) {
   const fr = new FileReader();
+  fr.onerror = () => toast('Não consegui ler o arquivo escolhido');
   fr.onload = () => {
+    let d;
+    try { d = JSON.parse(String(fr.result).replace(/^\uFEFF/, '')); }
+    catch (e) { toast('O arquivo escolhido não é um backup (não é um JSON válido)'); return; }
+    if (d && Array.isArray(d.despesas)) { toast('Este é um backup do app de Pagamentos, não da Lista'); return; }
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.lists)) { toast('Este arquivo não é um backup da Lista (faltam tarefas ou listas)'); return; }
+    if (!confirm('Substituir as ' + db.tasks.length + ' tarefas atuais pelas ' + d.tasks.length + ' do backup?')) return;
+    const files = d.files; delete d.files;
+    const old = localStorage.getItem(KEY);
     try {
-      const d = JSON.parse(fr.result);
-      if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.lists)) throw new Error('formato');
-      if (!confirm('Substituir as ' + db.tasks.length + ' tarefas atuais pelas ' + d.tasks.length + ' do backup?')) return;
-      const files = d.files; delete d.files;
       localStorage.setItem(KEY, JSON.stringify(d));
-      db = load(); ui.sel = null; ui.tf = []; render();
-      if (files) {
-        (async () => {
-          for (const id of Object.keys(files)) { try { await idb.put(id, await (await fetch(files[id])).blob()); } catch (e) {} }
-          toast('Backup importado com anexos');
-        })();
-      } else toast('Backup importado');
-    } catch (e) { toast('Arquivo de backup inválido'); }
+      loadSkipped = 0; loadErr = '';
+      const nd = load();
+      if (!nd) throw new Error(loadErr || 'dados ilegíveis');
+      db = nd; ui.sel = null; ui.subOpen = null; ui.tf = []; applyLook(); save(); render();
+    } catch (e) {
+      try { if (old != null) localStorage.setItem(KEY, old); } catch (e2) {}
+      db = load() || seed(); render();
+      toast('Não consegui importar: ' + (e && e.message || e)); return;
+    }
+    const skip = loadSkipped ? ' (' + loadSkipped + ' item(ns) ilegível(is) ignorado(s))' : '';
+    if (files) {
+      (async () => {
+        for (const id of Object.keys(files)) { try { await idb.put(id, await (await fetch(files[id])).blob()); } catch (e) {} }
+        toast('Backup importado com anexos' + skip);
+      })();
+    } else toast('Backup importado' + skip);
   };
   fr.readAsText(file);
 }
@@ -2091,20 +2185,20 @@ detail.addEventListener('input', e => {
     return;
   }
   if (e.target.dataset.s === 'edit') {
-    const s = t.subtasks[+e.target.dataset.i]; if (s) { s.text = e.target.value; touch(t); save(); const g = $('#dTgt'); if (g) g.innerHTML = targetLabel(t); }
     return;
   }
   const sf = e.target.dataset.sf;
   if (sf) {
     const x = t.subtasks[+e.target.dataset.i]; if (!x) return;
+    if (sf === 'text') { autosize(e.target); x.text = e.target.value.replace(/\n/g, ' '); touch(t); save(); renderContent(); document.querySelectorAll('.sheet .dTgt').forEach(g => { g.textContent = x.text || 'Subtarefa sem nome'; }); return; }
+    if (sf === 'notes') { x.notes = e.target.value; touch(t); save(); return; }
     x[sf] = sf === 'reminderMin' ? +e.target.value : e.target.value;
     if (sf === 'time' && x.time && x.reminderMin < 0) {
       x.reminderMin = db.settings.reminderMin;
-      const sel = e.target.closest('.sc-edit').querySelector('[data-sf="reminderMin"]'); if (sel) sel.value = String(x.reminderMin);
+      const sel = e.target.closest('.sh-body').querySelector('[data-sf="reminderMin"]'); if (sel) sel.value = String(x.reminderMin);
     }
     x.snoozeUntil = 0; x.notifiedFor = '';
     touch(t); save(); renderContent();
-    const ch = e.target.closest('.sub-card').querySelector('.sc-chips'); if (ch) ch.innerHTML = subChipsHTML(x);
   }
 });
 detail.addEventListener('change', e => {
@@ -2131,6 +2225,7 @@ detail.addEventListener('click', e => {
     if (d.dataset.d === 'close') closeDetail();
     else if (d.dataset.d === 'delete') deleteTask(t.id);
     else if (d.dataset.d === 'toggle') toggleTask(t.id);
+    else if (d.dataset.d === 'subclose') { ui.subOpen = null; renderContent(); renderDetail(true); }
     else if (d.dataset.d === 'cfg') { db.settings.cfgOpen = !db.settings.cfgOpen; save(); renderDetail(true); }
     else if (d.dataset.d === 'addlink') addLink(t);
     return;
@@ -2144,6 +2239,10 @@ detail.addEventListener('click', e => {
   const trm = e.target.closest('[data-tagrm]');
   if (trm) { t.tags = t.tags.filter(x => x !== trm.dataset.tagrm); touch(t); save(); renderNav(); renderHeader(); renderContent(); renderDetail(true); return; }
   if (lpFired) { lpFired = false; return; }
+  const so = e.target.closest('[data-subopen]');
+  if (so) { ui.subSel = so.dataset.subopen; ui.subOpen = so.dataset.subopen; renderDetail(true); return; }
+  const ld = e.target.closest('[data-lnkdel]');
+  if (ld) { deleteLink(t, ld.dataset.lnkdel); return; }
   const ao = e.target.closest('[data-attopen]');
   if (ao) { openAttachment(t, ao.dataset.attopen); return; }
   const lk = e.target.closest('[data-lnk]');
@@ -2164,10 +2263,7 @@ detail.addEventListener('click', e => {
     t.snoozeUntil = 0; touch(t); save(); render(); renderDetail(true); return;
   }
   const s = e.target.closest('[data-s="del"]');
-  if (s) { t.subtasks.splice(+s.dataset.i, 1); touch(t); save(); renderContent(); renderDetail(true); setTimeout(cleanupFiles, 500); return; }
-  // tocar numa subtarefa a escolhe como destino dos anexos
-  const card = e.target.closest('.sub-card');
-  if (card && !e.target.closest('input[type=checkbox]')) selectSub(t, card.dataset.sid);
+  if (s) { if (!confirm('Excluir esta subtarefa e os anexos dela?')) return; t.subtasks.splice(+s.dataset.i, 1); ui.subOpen = null; touch(t); save(); renderContent(); renderDetail(true); setTimeout(cleanupFiles, 500); return; }
 });
 function selectSub(t, sid) {
   if (selSubId(t) === sid && ui.subSel === sid) return;
@@ -2177,12 +2273,9 @@ function selectSub(t, sid) {
     c.classList.toggle('sel', on);
     if (x) c.querySelector('.tiles').innerHTML = subTilesHTML(x, on);
   });
-  const g = $('#dTgt'); if (g) g.innerHTML = targetLabel(t);
+  document.querySelectorAll('.dTgt').forEach(g => { g.innerHTML = targetLabel(t); });
 }
-detail.addEventListener('focusin', e => {
-  const card = e.target.closest && e.target.closest('.sub-card'); const t = find(ui.sel);
-  if (card && t) selectSub(t, card.dataset.sid);
-});
+
 // Segurar uma miniatura (ou clicar com o botão direito) pergunta se quer excluir
 let lpTimer = null, lpFired = false;
 function lpStart(e) {
@@ -2365,7 +2458,8 @@ function targetSub(t) {
 async function addAttachments(t, files) {
   if (!files.length) return;
   const x = targetSub(t);
-  const busy = $('#attBusy'); if (busy) busy.hidden = false;
+  const setBusy = v => document.querySelectorAll('.att-busy').forEach(b => { b.hidden = !v; });
+  setBusy(true);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
   let added = 0;
   for (const f of files) {
@@ -2383,7 +2477,7 @@ async function addAttachments(t, files) {
       added++;
     } catch (err) { console.warn(err); toast('Não foi possível salvar "' + (f.name || 'arquivo') + '"'); }
   }
-  if (busy) busy.hidden = true;
+  setBusy(false);
   if (added) {
     touch(t); save(); renderContent();
     if (ui.sel === t.id) renderDetail(true);
