@@ -518,7 +518,7 @@ html[data-dark="1"] .sc-open,html[data-dark="1"] .lnk-go b{color:var(--navy)}
 .fld:not(.so-title){display:flex;align-items:flex-start;gap:10px;padding:8px 6px;border-top:1px solid var(--line)}
 .fld .fl{flex:none;width:78px;font-size:calc(11px * var(--fs,1));font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-top:3px}
 .fld .fv{flex:1;min-width:0;font-size:calc(14.5px * var(--fs,1));font-weight:600;white-space:pre-wrap;word-break:break-word}
-.fld .fv.empty{color:var(--soft);font-weight:500}
+.fld .fv.ph{color:var(--soft);font-weight:500}
 .fld.editing{cursor:default;background:var(--bg)}
 .fld .fe{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .fld .fe input,.fld .fe select,.fld .fe textarea{width:100%;border:1px solid var(--teal);border-radius:9px;background:var(--white);padding:8px 10px;font:inherit;font-weight:600;color:inherit;outline:none;min-width:0;box-sizing:border-box}
@@ -547,6 +547,23 @@ html[data-dark="1"] .sub-card{box-shadow:none}
 @media (max-width:860px){.detail{padding:0}}
 .sub-add{scroll-margin-bottom:12px}
 .sc-hero{height:230px}
+
+/* v1.4.0: tarefa expande dentro da lista (celular) */
+.td-head{display:flex;align-items:flex-start;gap:10px}
+.td-head .ck{margin-top:7px;width:24px;height:24px;flex:none;accent-color:var(--green)}
+.td-title{flex:1;min-width:0}
+.td-rows{display:flex;flex-direction:column}
+.td-rows .fld:first-child{border-top:none}
+.fld.tags-row{cursor:default}
+.fld.tags-row .tg-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.task.is-open{display:none}
+.quick-dates{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:899px){
+  .detail.inline{position:static;inset:auto;z-index:auto;height:auto;overflow:visible;background:var(--white);border:1px solid var(--teal);border-radius:14px;box-shadow:0 3px 14px rgba(10,28,49,.16);margin:4px 0 8px}
+  .detail.inline .d-scroll{overflow:visible;flex:none;padding:12px 14px 14px;gap:12px}
+  .detail.inline>.d-bar{position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0;box-shadow:0 -4px 14px rgba(10,28,49,.12)}
+  body.detail-open .main{padding-bottom:calc(270px + var(--sb))}
+}
 </style>
 </head>
 <body>
@@ -681,11 +698,11 @@ html[data-dark="1"] .sub-card{box-shadow:none}
 'use strict';
 /* =====================================================================
    Lista - To Do List offline com voz e lembretes
-   Versão 1.3.3 - 12/12/2026
+   Versão 1.4.0 - 12/12/2026
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.3.3';
+const VERSION = '1.4.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1469,9 +1486,32 @@ function tagbarHTML() {
   return html;
 }
 
+// No celular, o detalhe abre dentro da propria lista, no lugar da linha da tarefa
+const detailHome = $('#detail').parentNode;
+function placeDetail() {
+  const d = $('#detail'), c = $('#content');
+  if (isMobile() && ui.sel && ui.view === 'ajustes' && !ui.q) { ui.sel = null; ui.subSel = null; ui.subOpen = null; d.hidden = true; d.innerHTML = ''; d.dataset.id = ''; document.body.classList.remove('detail-open'); }
+  const inl = isMobile() && !!ui.sel && !d.hidden;
+  d.classList.toggle('inline', inl);
+  if (!inl) { if (d.parentNode !== detailHome) detailHome.appendChild(d); return; }
+  const row = c.querySelector(`.task[data-id="${ui.sel}"]`);
+  if (row) { row.classList.add('is-open'); if (row.nextElementSibling !== d) row.after(d); }
+  else if (c.firstChild !== d) c.prepend(d);
+}
+function textFocusInDetail() {
+  const a = document.activeElement, d = $('#detail');
+  return !!(a && d && d.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'file');
+}
+function flushDirty() {
+  if (!ui.dirtyList || textFocusInDetail()) return;
+  ui.dirtyList = false; renderContent();
+}
 function renderContent() {
   const c = $('#content');
-  if (ui.view === 'ajustes' && !ui.q) { c.innerHTML = settingsHTML(); return; }
+  if (isMobile() && ui.sel && textFocusInDetail()) { ui.dirtyList = true; return; }
+  ui.dirtyList = false;
+  { const dd = document.getElementById('detail'); if (dd && c.contains(dd)) detailHome.appendChild(dd); }
+  if (ui.view === 'ajustes' && !ui.q) { c.innerHTML = settingsHTML(); placeDetail(); return; }
   let html = bannerHTML() + segHTML() + tagbarHTML();
   if ((ui.view === 'todas' || ui.view.startsWith('lista:')) && !ui.q) {
     html += '<div class="list-tools"><button class="btn ghost sm" type="button" data-cmd="newlist">+ Nova lista</button>' +
@@ -1495,6 +1535,7 @@ function renderContent() {
   if (!total && !groups.some(g => g.empty)) html += `<div class="empty-state">${ui.tf.length ? 'Nenhuma tarefa aberta com ' + esc(ui.tf.map(dispName).join(' + ')) + ' nesta tela.' : 'Nenhuma tarefa por aqui.'}</div>`;
   if (ui.view === 'hoje' && !ui.q) html += `<div class="ver">Lista v${VERSION}</div>`;
   c.innerHTML = html;
+  placeDetail();
 }
 
 /* ---------- Detalhe ---------- */
@@ -1561,10 +1602,6 @@ function barHTML(t, x) {
         <label>${I.file}Arquivo<input class="sr" type="file" multiple data-att="file"></label>
         <button type="button" data-d="addlink">${I.link.replace('width="12" height="12"', 'width="16" height="16"')}Link</button>
       </div>
-      ${x ? '' : `<div class="d-btns">
-        <button class="btn ghost" type="button" data-d="delete">Excluir</button>
-        <button class="btn primary" type="button" data-d="toggle">${t.done ? 'Reabrir tarefa' : (t.recur !== 'none' ? 'Concluir e repetir' : 'Concluir tarefa')}</button>
-      </div>`}
     </div>`;
 }
 // Campos da subtarefa aberta: toque para editar, toque fora para fechar
@@ -1588,7 +1625,7 @@ function fldHTML(x, i, f, editing) {
   else if (f === 'time') v = esc(x.time || '');
   else if (f === 'reminderMin') v = x.reminderMin >= 0 ? esc((REMIND_OPTS.find(o => o[0] === x.reminderMin) || [0, ''])[1]) : '';
   else v = esc(x.notes || '');
-  return `<div class="fld ${f}" data-edit="${f}" role="button" tabindex="0"><span class="fl">${lab}</span><span class="fv ${v ? '' : 'empty'}">${v || 'Adicionar'}</span></div>`;
+  return `<div class="fld ${f}" data-edit="${f}" role="button" tabindex="0"><span class="fl">${lab}</span><span class="fv ${v ? '' : 'ph'}">${v || 'Adicionar'}</span></div>`;
 }
 function swapFld(f, editing) {
   const t = find(ui.sel), card = detail.querySelector('.sub-card.open'); if (!t || !card) return null;
@@ -1598,8 +1635,10 @@ function swapFld(f, editing) {
   const nu = tpl.firstElementChild; old.replaceWith(nu); return nu;
 }
 function closeEdit() {
-  const ed = detail.querySelector('.fld.editing'); if (!ed) return;
-  swapFld(ed.dataset.fld, false);
+  detail.querySelectorAll('.fld.editing').forEach(ed => {
+    if (ed.dataset.tfld) swapTFld(ed.dataset.tfld, false);
+    else if (ed.dataset.fld) swapFld(ed.dataset.fld, false);
+  });
 }
 function openEdit(f) {
   closeEdit();
@@ -1612,7 +1651,17 @@ function openEdit(f) {
 }
 // Garante que um bloco fique visível acima do rodapé fixo
 function revealNode(n) {
-  const sc = $('#dScroll'); if (!n || !sc) return;
+  const d = $('#detail'); if (!n || !d) return;
+  const bar = d.querySelector('.d-bar');
+  if (d.classList.contains('inline')) {
+    const lim = (bar ? bar.getBoundingClientRect().top : innerHeight) - 12;
+    const r = n.getBoundingClientRect();
+    if (r.bottom > lim) window.scrollBy(0, r.bottom - lim);
+    const r2 = n.getBoundingClientRect();
+    if (r2.top < 10) window.scrollBy(0, r2.top - 10);
+    return;
+  }
+  const sc = $('#dScroll'); if (!sc) return;
   const er = sc.getBoundingClientRect(), r = n.getBoundingClientRect();
   if (r.bottom > er.bottom - 12) sc.scrollTop += r.bottom - (er.bottom - 12);
   const r2 = n.getBoundingClientRect();
@@ -1628,6 +1677,44 @@ async function loadHeroes() {
       const u = URL.createObjectURL(blob); heroUrls.push(u); h.style.backgroundImage = 'url(' + u + ')';
     } catch (e) {}
   }
+}
+// Campos da tarefa: toque para editar no proprio lugar, toque fora para fechar
+const TF_LABEL = {date: 'Data', time: 'Hora', reminderMin: 'Lembrete', recur: 'Repetir', listId: 'Lista', notes: 'Descrição'};
+const TF_EMPTY = {date: 'Adicionar', time: 'Adicionar', reminderMin: 'Sem lembrete', recur: 'Não repete', listId: '', notes: 'Adicionar descrição'};
+function tfldHTML(t, f, editing) {
+  const lab = TF_LABEL[f];
+  if (editing) {
+    let inp = '';
+    if (f === 'date') inp = `<input type="date" data-f="date" value="${esc(t.date)}"><div class="quick-dates"><button type="button" data-qd="0">Hoje</button><button type="button" data-qd="1">Amanhã</button><button type="button" data-qd="7">Em 1 semana</button><button type="button" data-qd="clear">Sem data</button></div>`;
+    else if (f === 'time') inp = `<input type="time" data-f="time" value="${esc(t.time)}">`;
+    else if (f === 'reminderMin') inp = `<select data-f="reminderMin">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${t.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    else if (f === 'recur') inp = `<select data-f="recur">${Object.keys(RECUR_LABEL).map(k => `<option value="${k}" ${t.recur === k ? 'selected' : ''}>${RECUR_LABEL[k]}</option>`).join('')}</select>`;
+    else if (f === 'listId') inp = `<select data-f="listId">${db.lists.map(l => `<option value="${l.id}" ${t.listId === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`;
+    else inp = `<textarea data-f="notes" rows="4" placeholder="Detalhes, contatos...">${esc(t.notes)}</textarea>`;
+    return `<div class="fld editing tf-${f}" data-tfld="${f}"><span class="fl">${lab}</span><div class="fe">${inp}</div></div>`;
+  }
+  let v = '';
+  if (f === 'date') v = t.date ? esc(dayLabel(t.date)) : '';
+  else if (f === 'time') v = esc(t.time || '');
+  else if (f === 'reminderMin') v = t.reminderMin >= 0 ? esc((REMIND_OPTS.find(o => o[0] === t.reminderMin) || [0, ''])[1]) : '';
+  else if (f === 'recur') v = t.recur !== 'none' ? esc((t.recur === 'monthly' && t.recurDay ? 'Todo dia ' + t.recurDay : RECUR_LABEL[t.recur])) : '';
+  else if (f === 'listId') v = esc(listById(t.listId).name);
+  else v = esc(t.notes || '');
+  return `<div class="fld tf-${f}" data-tedit="${f}" role="button" tabindex="0"><span class="fl">${lab}</span><span class="fv ${v ? '' : 'ph'}">${v || TF_EMPTY[f]}</span></div>`;
+}
+function swapTFld(f, editing) {
+  const t = find(ui.sel), old = detail.querySelector(`[data-tedit="${f}"],[data-tfld="${f}"]`); if (!t || !old) return null;
+  const tpl = document.createElement('div'); tpl.innerHTML = tfldHTML(t, f, editing);
+  const nu = tpl.firstElementChild; old.replaceWith(nu); return nu;
+}
+function openTEdit(f) {
+  closeEdit();
+  const el = swapTFld(f, true); if (!el) return;
+  const inp = el.querySelector('input,select,textarea'); if (!inp) return;
+  inp.focus();
+  if (inp.tagName === 'TEXTAREA') { autosize(inp); const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (e) {} }
+  else { try { if (inp.showPicker) inp.showPicker(); } catch (e) {} }
+  revealNode(el);
 }
 function subOpenHTML(t, x, i) {
   const cover = (x.attachments || []).find(a => a.kind === 'image' && a.thumb);
@@ -1653,9 +1740,10 @@ function renderDetail(force) {
   const t = ui.sel && find(ui.sel);
   $('#app').classList.toggle('has-detail', !!t);
   document.body.classList.toggle('detail-open', !!t);
-  if (!t) { el.hidden = true; el.innerHTML = ''; el.dataset.id = ''; return; }
+  if (!t) { el.hidden = true; el.innerHTML = ''; el.dataset.id = ''; placeDetail(); return; }
   el.hidden = false;
   if (!force && el.dataset.id === t.id) return;
+  const pageY = window.scrollY;
   const oldSc = el.querySelector('#dScroll');
   const keepScroll = el.dataset.id === t.id && oldSc ? oldSc.scrollTop : 0;
   el.dataset.id = t.id;
@@ -1682,33 +1770,19 @@ function renderDetail(force) {
     </div>`;
   };
   el.innerHTML = `<div class="d-scroll" id="dScroll">
-    <div class="d-head">
-      <button class="icon-btn" type="button" data-d="close" aria-label="Fechar detalhe">${I.x}</button>
-      <span class="d-status">${t.done ? 'Concluída' : ''}</span>
-      <button class="icon-btn" type="button" data-d="delete" aria-label="Excluir tarefa">${I.trash}</button>
+    <div class="td-head">
+      <input class="ck" type="checkbox" data-tck="1" ${t.done ? 'checked' : ''} aria-label="Concluir tarefa">
+      <div class="td-title"><label class="sr" for="dTitle">Título</label>
+        <textarea class="d-title" id="dTitle" rows="1" data-f="title" placeholder="Título da tarefa">${esc(t.title)}</textarea></div>
+      <button class="icon-btn so-fold" type="button" data-d="close" aria-label="Recolher tarefa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
     </div>
-    <label class="sr" for="dTitle">Título</label>
-    <textarea class="d-title" id="dTitle" rows="1" data-f="title" placeholder="Título da tarefa">${esc(t.title)}</textarea>
     <div class="seg" role="group" aria-label="Prioridade">
       ${['baixa', 'media', 'alta'].map(p => `<button type="button" class="${p}" data-p="${p}" aria-pressed="${t.priority === p}">${PRIO_LABEL[p]}</button>`).join('')}
     </div>
-    <section class="cfg ${cfgOpen ? 'open' : ''}">
-      <button class="cfg-h" type="button" data-d="cfg" aria-expanded="${cfgOpen}">${sv(P.sliders, 18)}Configurações<span class="ch">${sv('<path d="M6 9l6 6 6-6"/>', 20)}</span></button>
-      ${cfgOpen ? '' : `<div class="cfg-sum">${cfgSummaryHTML(t)}</div>`}
-      ${cfgOpen ? `<div class="cfg-body">
-        <div class="fields">
-          <label class="field"><span>Data</span><input type="date" data-f="date" value="${esc(t.date)}"></label>
-          <label class="field"><span>Hora</span><input type="time" data-f="time" value="${esc(t.time)}"></label>
-          <div class="quick-dates field full" style="background:none;padding:0;flex-direction:row">
-            <button type="button" data-qd="0">Hoje</button><button type="button" data-qd="1">Amanhã</button><button type="button" data-qd="7">Em 1 semana</button><button type="button" data-qd="clear">Sem data</button>
-          </div>
-          <label class="field"><span>Lembrete</span><select data-f="reminderMin">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${t.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-          <label class="field"><span>Repetir</span><select data-f="recur">${Object.keys(RECUR_LABEL).map(k => `<option value="${k}" ${t.recur === k ? 'selected' : ''}>${RECUR_LABEL[k]}</option>`).join('')}</select></label>
-          <label class="field full"><span>Lista</span><select data-f="listId">${db.lists.map(l => `<option value="${l.id}" ${t.listId === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>
-        </div>
-        <div>
-          <div class="sec-title"><span>Etiquetas</span><span>${t.tags.length || ''}</span></div>
-          <div class="tag-assigned">${t.tags.map(id => `<span class="tg-chip"><span class="nm">${esc(pathLabel(id))}</span><button class="rm" type="button" data-tagrm="${id}" aria-label="Remover etiqueta ${esc(pathLabel(id))}">${I.xs}</button></span>`).join('') || '<span class="muted-s">Nenhuma etiqueta nesta tarefa.</span>'}</div>
+    <div class="td-rows">
+      ${tfldHTML(t, 'date', false)}${tfldHTML(t, 'time', false)}${tfldHTML(t, 'reminderMin', false)}${tfldHTML(t, 'recur', false)}${tfldHTML(t, 'listId', false)}
+      <div class="fld tags-row"><span class="fl">Etiquetas</span><div class="tg-body">
+        <div class="tag-assigned">${t.tags.map(id => `<span class="tg-chip"><span class="nm">${esc(pathLabel(id))}</span><button class="rm" type="button" data-tagrm="${id}" aria-label="Remover etiqueta ${esc(pathLabel(id))}">${I.xs}</button></span>`).join('') || '<span class="muted-s">Nenhuma etiqueta nesta tarefa.</span>'}</div>
           <details class="tag-pick" ${ui.tagPickOpen ? 'open' : ''}><summary>+ Etiqueta</summary>
             ${tree.length ? `<div class="tag-tree">${tree.map(({node, depth}) => `<button type="button" class="tag-node ${depth ? '' : 'root'}" style="padding-left:${10 + depth * 18}px" data-tagt="${node.id}" aria-pressed="${t.tags.includes(node.id)}">${depth ? '<span class="mk">└</span>' : ''}<span class="nm">${esc(node.name)}</span></button>`).join('')}</div>` : '<p class="muted-s">Esta lista ainda não tem etiquetas. Crie a primeira abaixo.</p>'}
             <form class="tag-new" data-tagnew="1" autocomplete="off">
@@ -1718,10 +1792,9 @@ function renderDetail(force) {
               <datalist id="tagNames">${allNames.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
             </form>
           </details>
-        </div>
-      </div>` : ''}
-    </section>
-    <label class="field full d-desc"><span>Descrição</span><textarea data-f="notes" rows="4" placeholder="Detalhes, contatos...">${esc(t.notes)}</textarea></label>
+      </div></div>
+      ${tfldHTML(t, 'notes', false)}
+    </div>
     <div>
       <div class="sec-title"><span>Subtarefas</span><span>${t.subtasks.length ? subDone + ' de ' + t.subtasks.length : ''}</span></div>
       ${t.subtasks.length ? `<div class="sub-bar"><i style="width:${Math.round(subDone * 100 / t.subtasks.length)}%"></i></div>` : ''}
@@ -1729,13 +1802,16 @@ function renderDetail(force) {
       <form class="sub-add" data-d="addsub" style="margin-top:8px"><label class="sr" for="subNew">Nova subtarefa</label><input id="subNew" type="text" placeholder="+ Adicionar subtarefa" autocomplete="off" enterkeyhint="done"><button class="sub-plus" type="submit" aria-label="Adicionar subtarefa">${I.plus}</button></form>
     </div>
     <div class="d-foot">Criada em ${created}${t.streak ? ' - concluída ' + plural(t.streak, 'vez', 'vezes') : ''}</div>
+    <button class="so-del" type="button" data-d="delete">Excluir tarefa</button>
     </div>${barHTML(t, null)}`;
   autosize($('#dTitle')); autosize(el.querySelector('.d-desc textarea'));
   if (keepScroll) $('#dScroll').scrollTop = keepScroll;
+  placeDetail();
+  if (el.classList.contains('inline')) window.scrollTo(0, pageY);
   loadHeroes();
 }
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
-function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; renderContent(); renderDetail(true); if (isMobile() && $('#dScroll')) $('#dScroll').scrollTop = 0; if (sid) setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 60); }
+function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; ui.dirtyList = false; renderContent(); renderDetail(true); setTimeout(() => { const d = $('#detail'); if (!d.classList.contains('inline')) { if ($('#dScroll')) $('#dScroll').scrollTop = 0; return; } const tgt = sid ? d.querySelector('.sub-card.open') : d; if (tgt) { const top = (sid ? tgt : d).getBoundingClientRect().top; if (sid) revealNode(tgt); else window.scrollBy(0, top - 12); } }, 40); }
 function closeDetail() { ui.sel = null; ui.subSel = null; ui.subOpen = null; renderContent(); renderDetail(); }
 
 /* ---------- Ações ---------- */
@@ -2107,14 +2183,14 @@ $('#listModal').addEventListener('click', e => { if (e.target.id === 'listModal'
 
 /* ---------- Toast ---------- */
 let toastTimer = null;
-function toast(msg, actLabel, actFn) {
+function toast(msg, actLabel, actFn, keep) {
   $('#toastMsg').textContent = msg;
   const b = $('#toastAct');
   if (actLabel) { b.hidden = false; b.textContent = actLabel; b.onclick = () => { hideToast(); actFn && actFn(); }; }
   else { b.hidden = true; b.onclick = null; }
   $('#toast').classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, actLabel ? 5000 : 3000);
+  if (!keep) toastTimer = setTimeout(hideToast, actLabel ? 5000 : 3000);
 }
 function hideToast() { $('#toast').classList.remove('on'); }
 
@@ -2276,11 +2352,11 @@ detail.addEventListener('input', e => {
     if (f === 'reminderMin') v = +v;
     if (f === 'time' && v && !t.time && t.reminderMin < 0) {
       t.reminderMin = db.settings.reminderMin;
-      const sel = detail.querySelector('[data-f="reminderMin"]'); if (sel) sel.value = String(t.reminderMin);
+      const sel = detail.querySelector('[data-f="reminderMin"]'); if (sel) sel.value = String(t.reminderMin); else swapTFld('reminderMin', false);
     }
     if (f === 'listId' && v !== t.listId) { remapTagsToList(t, v); t[f] = v; touch(t); save(); render(); renderDetail(true); return; }
     t[f] = v;
-    if (f === 'recur' && v !== 'none' && !t.date) { t.date = today(); detail.querySelector('[data-f="date"]').value = t.date; }
+    if (f === 'recur' && v !== 'none' && !t.date) { t.date = today(); { const di = detail.querySelector('[data-f="date"]'); if (di) di.value = t.date; else swapTFld('date', false); } }
     if ((f === 'recur' || f === 'date') && t.recur === 'monthly' && t.date) t.recurDay = parseYmd(t.date).getDate();
     if (f === 'date' || f === 'time' || f === 'reminderMin') t.snoozeUntil = 0;
     touch(t); save(); renderContent(); renderNav(); renderHeader();
@@ -2306,11 +2382,11 @@ detail.addEventListener('input', e => {
 detail.addEventListener('change', e => {
   const t = find(ui.sel); if (!t) return;
   if (e.target.dataset.att) {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    addAttachments(t, files);
+    const files = Array.from(e.target.files || []), inp = e.target;
+    addAttachments(t, files).catch(err => toast('Falha ao anexar: ' + (err && err.message || err), 'OK', null, true)).finally(() => { try { inp.value = ''; } catch (e2) {} });
     return;
   }
+  if (e.target.dataset.tck) { toggleTask(t.id); return; }
   if (e.target.dataset.s === 'toggle') {
     const s = t.subtasks[+e.target.dataset.i]; if (!s) return;
     s.done = e.target.checked; s.doneAt = s.done ? Date.now() : 0; touch(t); save(); renderContent(); renderDetail(true);
@@ -2322,9 +2398,9 @@ detail.addEventListener('change', e => {
 });
 detail.addEventListener('click', e => {
   const t = find(ui.sel); if (!t) return;
-  const edEl = e.target.closest('[data-edit]'), inEd = e.target.closest('.fld.editing');
-  if (!inEd) closeEdit();
-  if (edEl && !inEd) { openEdit(edEl.dataset.edit); return; }
+  const edEl = e.target.closest('[data-edit],[data-tedit]'), inEd = e.target.closest('.fld.editing');
+  if (!inEd) { closeEdit(); flushDirty(); }
+  if (edEl && !inEd) { if (edEl.dataset.tedit) openTEdit(edEl.dataset.tedit); else openEdit(edEl.dataset.edit); return; }
   const d = e.target.closest('[data-d]');
   if (d && d.tagName === 'BUTTON') {
     if (d.dataset.d === 'close') closeDetail();
@@ -2416,23 +2492,25 @@ detail.addEventListener('submit', e => {
   e.preventDefault();
   const t = find(ui.sel); const inp = $('#subNew');
   const v = inp.value.trim(); if (!t || !v) return;
-  const nx = newSub(v); t.subtasks.push(nx); ui.subSel = nx.id; touch(t); save();
+  const nx = newSub(v); t.subtasks.push(nx); ui.subSel = nx.id; ui.subOpen = nx.id; touch(t); save();
   renderContent(); renderDetail(true);
-  $('#subNew').focus(); keepAddVisible();
+  setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 30);
 });
 // Mantém o campo de nova subtarefa acima do rodapé fixo
 function keepAddVisible() {
   const f = $('#detail .sub-add'); if (!f) return;
   requestAnimationFrame(() => { revealNode(f); setTimeout(() => revealNode(f), 350); });
 }
+detail.addEventListener('focusout', () => setTimeout(flushDirty, 0));
 // Texto digitado e não confirmado vira subtarefa ao sair do campo
 detail.addEventListener('focusout', e => {
   if (e.target.id !== 'subNew') return;
   const v = e.target.value.trim(), t = find(ui.sel);
   if (!v || !t) return;
   if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.sub-plus')) return;
-  const nx = newSub(v); t.subtasks.push(nx); ui.subSel = nx.id; touch(t); save();
-  renderContent(); renderDetail(true); keepAddVisible();
+  const nx = newSub(v); t.subtasks.push(nx); ui.subSel = nx.id; ui.subOpen = nx.id; touch(t); save();
+  renderContent(); renderDetail(true);
+  setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 30);
 });
 
 // Adição rápida
@@ -2532,7 +2610,7 @@ const idb = (() => {
     keys:() => tx('readonly', s => s.getAllKeys())
   };
 })();
-const MAX_FILE = 20 * 1024 * 1024;
+const MAX_FILE = 300 * 1024 * 1024;
 function blobToDataURL(b) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }); }
 async function compressImage(file) {
   let src = null, url = '';
@@ -2571,28 +2649,38 @@ async function addAttachments(t, files) {
   const setBusy = v => document.querySelectorAll('.att-busy').forEach(b => { b.hidden = !v; });
   setBusy(true);
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
-  let added = 0;
+  const okNames = [], fails = [];
+  const mb = n => (n / 1048576 >= 10 ? Math.round(n / 1048576) : (n / 1048576).toFixed(1)) + ' MB';
   for (const f of files) {
+    const nm0 = f.name || 'arquivo';
     try {
       const isImg = /^image\//.test(f.type) && !/svg|gif/.test(f.type);
-      let blob = f, thumb = '', kind = 'file', name = f.name || 'arquivo';
+      let blob = f, thumb = '', kind = 'file', name = nm0;
       if (isImg) {
         const r = await compressImage(f);
         if (r) { blob = r.blob; thumb = r.thumb; kind = 'image'; name = name.replace(/\.[^.]+$/, '') + '.jpg'; }
       }
-      if (blob.size > MAX_FILE) { toast('"' + name + '" passa de 20 MB e não foi anexado'); continue; }
+      if (!blob.size) throw new Error('arquivo vazio (se estiver no iCloud, espere baixar no aparelho)');
+      if (blob.size > MAX_FILE) { fails.push('"' + name + '" (' + mb(blob.size) + ') passa de 300 MB'); continue; }
+      // copia o conteudo para a memoria antes de gravar (o iPhone pode invalidar o arquivo escolhido)
+      const type = blob.type || f.type || (/\.(mov|mp4|m4v)$/i.test(nm0) ? 'video/quicktime' : 'application/octet-stream');
+      const copy = new Blob([await blob.arrayBuffer()], {type});
       const id = 'a-' + uid();
-      await idb.put(id, blob);
-      x.attachments.push({id, kind, name, type:blob.type || f.type || 'application/octet-stream', size:blob.size, thumb, addedAt:Date.now()});
-      added++;
-    } catch (err) { console.warn(err); toast('Não foi possível salvar "' + (f.name || 'arquivo') + '"'); }
+      await idb.put(id, copy);
+      const back = await idb.get(id);
+      if (!back || back.size !== copy.size) throw new Error('o aparelho não guardou o arquivo inteiro');
+      x.attachments.push({id, kind, name, type, size:copy.size, thumb, addedAt:Date.now()});
+      okNames.push(name + ' (' + mb(copy.size) + ')');
+    } catch (err) {
+      console.warn(err);
+      fails.push('"' + nm0 + '" (' + (f.type || 'tipo ?') + ', ' + mb(f.size || 0) + '): ' + (err && err.message || err));
+    }
   }
   setBusy(false);
-  if (added) {
-    touch(t); save(); renderContent();
-    if (ui.sel === t.id) renderDetail(true);
-    toast(added === 1 ? 'Anexo salvo' : added + ' anexos salvos');
-  } else if (ui.sel === t.id) renderDetail(true);
+  if (okNames.length) { touch(t); save(); renderContent(); }
+  if (ui.sel === t.id) renderDetail(true);
+  if (fails.length) toast('Não anexado: ' + fails.join(' | ') + (okNames.length ? '. Salvo: ' + okNames.join(', ') : ''), 'OK', null, true);
+  else if (okNames.length) toast(okNames.length === 1 ? 'Anexo salvo: ' + okNames[0] : okNames.length + ' anexos salvos');
 }
 function addLink(t) {
   let v = prompt('Cole o endereço do link', 'https://');
