@@ -231,9 +231,34 @@ h1 .dot{width:12px;height:12px}
   .fab{width:50px;height:50px;border-radius:50%;border:none;background:var(--white);color:var(--deep);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(10,28,49,.14)}
   .fab.big{width:62px;height:62px;background:var(--navy);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.25)}
   .fabs .spacer{display:none}
-  body.detail-open .fabs,body.detail-open .tabbar,body.view-ajustes .fabs{display:none}
+  body.detail-open .tabbar,body.view-ajustes .fabs{display:none}
+  body.detail-open .fabs{bottom:calc(var(--dbar,110px) + 14px)}
+  #quickWrap{display:none!important}
+  .fab,.fab.big{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .fab.big.rec{background:var(--late);transform:scale(1.18);transition:transform .12s}
+  .fab.big.rec.cancel{background:#6b7280}
+  .holdbar{bottom:calc(236px + var(--sb))}
+  body.detail-open .holdbar{bottom:calc(var(--dbar,110px) + 150px)}
   .group{padding:14px 14px 4px}
 }
+
+/* Caixa de adicionar e gravacao */
+.addsheet{position:fixed;inset:0;z-index:70;background:rgba(10,28,49,.45);display:flex;align-items:flex-end}
+.addsheet[hidden]{display:none}
+.as-box{width:100%;background:var(--white);border-radius:18px 18px 0 0;padding:16px 16px calc(14px + var(--sb));display:flex;flex-direction:column;gap:10px;box-shadow:0 -6px 24px rgba(10,28,49,.2)}
+.as-lbl{font-size:calc(13px * var(--fs,1));font-weight:800;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.as-box input{width:100%;border:1px solid #D5DADE;border-radius:12px;padding:13px 14px;font-size:16px;outline:none;background:var(--white);color:inherit}
+.as-box input:focus{border-color:var(--teal)}
+.as-actions{display:flex;justify-content:flex-end;gap:8px}
+.holdbar{position:fixed;left:16px;right:16px;z-index:44;background:var(--navy);color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:calc(14px * var(--fs,1));font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.holdbar[hidden]{display:none}
+.holdbar span{flex:1;min-width:0;overflow-wrap:anywhere}
+.holdbar button{border:none;background:none;color:#8FD3A8;font-weight:800;padding:4px 6px}
+.hb-dot{width:10px;height:10px;border-radius:50%;background:#ff5a4d;flex:none;animation:hbp 1s infinite}
+@keyframes hbp{50%{opacity:.25}}
+html[data-dark="1"] .as-box{background:#16212C}
+html[data-dark="1"] .as-box input{background:#0F1A24;border-color:#3A3F45}
+.mic-st{font-weight:700}
 
 /* Voice overlay */
 .voice{position:fixed;inset:0;z-index:60;background:var(--navy);color:#fff;display:flex;flex-direction:column;padding:calc(16px + var(--st)) 20px calc(22px + var(--sb));overflow:auto}
@@ -660,6 +685,17 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
 
 <div class="scrim" id="scrim"></div>
 
+<div class="addsheet" id="addSheet" hidden role="dialog" aria-modal="true" aria-labelledby="asLbl">
+  <form class="as-box" id="addForm" autocomplete="off">
+    <div class="as-lbl" id="asLbl">Nova tarefa</div>
+    <label class="sr" for="asInput">Texto</label>
+    <input id="asInput" type="text" enterkeyhint="done">
+    <div class="chips" id="asChips"></div>
+    <div class="as-actions"><button class="btn ghost sm" type="button" id="asCancel">Cancelar</button><button class="btn primary sm" type="submit">Adicionar</button></div>
+  </form>
+</div>
+<div class="holdbar" id="holdBar" hidden aria-live="polite"><i class="hb-dot"></i><span id="hbTxt">Ouvindo...</span><button type="button" id="hbCancel" hidden>Cancelar</button></div>
+
 <div class="voice" id="voice" hidden role="dialog" aria-modal="true" aria-label="Nova tarefa por voz">
   <div class="v-inner">
     <div class="v-top">
@@ -723,7 +759,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.5.1';
+const VERSION = '1.6.1';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1553,7 +1589,7 @@ function renderContent() {
   if (isMobile() && ui.sel && textFocusInDetail()) { ui.dirtyList = true; return; }
   ui.dirtyList = false;
   { const dd = document.getElementById('detail'); if (dd && c.contains(dd)) detailHome.appendChild(dd); }
-  if (ui.view === 'ajustes' && !ui.q) { c.innerHTML = settingsHTML(); placeDetail(); return; }
+  if (ui.view === 'ajustes' && !ui.q) { c.innerHTML = settingsHTML(); placeDetail(); refreshMicState(); return; }
   if (ui.view === 'listas' && !ui.q) { c.innerHTML = listasHTML(); placeDetail(); return; }
   let html = bannerHTML() + segHTML() + tagbarHTML();
   if (ui.view.startsWith('lista:') && !ui.q) {
@@ -1651,7 +1687,7 @@ function barHTML(t, x) {
     </div>`;
 }
 // Campos da subtarefa aberta: toque para editar, toque fora para fechar
-const FLD_LABEL = {date: 'Data', time: 'Hora', reminderMin: 'Lembrete', notes: 'Descrição'};
+const FLD_LABEL = {date: 'Data', time: 'Hora', reminderMin: 'Lembrete', notes: 'Notas'};
 function fldHTML(x, i, f, editing) {
   if (f === 'text') {
     if (editing) return `<div class="fld so-title editing" data-fld="text"><textarea class="so-title-in" rows="1" data-sf="text" data-i="${i}" placeholder="Subtarefa" aria-label="Título da subtarefa">${esc(x.text)}</textarea></div>`;
@@ -1663,7 +1699,7 @@ function fldHTML(x, i, f, editing) {
     if (f === 'date') inp = `<input type="date" data-sf="date" data-i="${i}" value="${esc(x.date)}">${x.date ? `<button class="linkbtn" type="button" data-sclear="${i}">Sem data</button>` : ''}`;
     else if (f === 'time') inp = `<input type="time" data-sf="time" data-i="${i}" value="${esc(x.time)}">`;
     else if (f === 'reminderMin') inp = `<select data-sf="reminderMin" data-i="${i}">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${x.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-    else inp = `<textarea data-sf="notes" data-i="${i}" rows="3" placeholder="Anotações desta subtarefa...">${esc(x.notes)}</textarea>`;
+    else inp = `<textarea data-sf="notes" data-i="${i}" rows="3" placeholder="Notas desta subtarefa...">${esc(x.notes)}</textarea>`;
     return `<div class="fld editing ${f}" data-fld="${f}"><span class="fl">${lab}</span><div class="fe">${inp}</div></div>`;
   }
   let v = '';
@@ -1804,7 +1840,7 @@ function renderDetail(force) {
     const na = (x.attachments || []).length, nl = (x.links || []).length;
     const ic = [];
     const ch = subChipsHTML(x); if (ch) ic.push(ch);
-    if (x.notes) ic.push(`<span class="ic" title="Tem descrição">${I.note}</span>`);
+    if (x.notes) ic.push(`<span class="ic" title="Tem notas">${I.note}</span>`);
     if (na) ic.push(`<span class="ic" title="Anexos">${I.clip}${na}</span>`);
     if (nl) ic.push(`<span class="ic" title="Links">${I.link}${nl}</span>`);
     return `<div class="sub-card ${x.done ? 'done' : ''}" data-sid="${x.id}">
@@ -1856,7 +1892,10 @@ function renderDetail(force) {
   placeDetail();
   if (el.classList.contains('inline')) window.scrollTo(0, pageY);
   loadHeroes();
+  measureBar();
 }
+function measureBar() { const b = document.querySelector('#detail > .d-bar'); document.documentElement.style.setProperty('--dbar', (b && b.offsetHeight ? b.offsetHeight : 110) + 'px'); }
+window.addEventListener('resize', measureBar);
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
 function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; ui.dirtyList = false; renderContent(); renderDetail(true); setTimeout(() => { const d = $('#detail'); if (!d.classList.contains('inline')) { if ($('#dScroll')) $('#dScroll').scrollTop = 0; return; } const tgt = sid ? d.querySelector('.sub-card.open') : d; if (tgt) { const top = (sid ? tgt : d).getBoundingClientRect().top; if (sid) revealNode(tgt); else window.scrollBy(0, top - 12); } }, 40); }
 function closeDetail() { ui.sel = null; ui.subSel = null; ui.subOpen = null; renderContent(); renderDetail(); }
@@ -2079,6 +2118,20 @@ function saveVoice() {
   toast('Criada: ' + t.title + (t.date ? ' - ' + dayLabel(t.date) : '') + (t.time ? ' ' + t.time : ''), 'Abrir', () => openDetail(t.id));
 }
 
+function setMicState(t, bad) { const el = $('#micState'); if (el) { el.textContent = t; el.className = 'mic-st ' + (bad ? 'status-bad' : 'status-ok'); } }
+function testMic() {
+  if (!SR) { setMicState('Não suportado neste navegador', true); toast('Este navegador não reconhece voz'); return; }
+  try {
+    const r = new SR(); r.lang = 'pt-BR';
+    r.onstart = () => { setMicState('Funcionando'); toast('Microfone funcionando'); setTimeout(() => { try { r.abort(); } catch (e) {} }, 900); };
+    r.onerror = ev => { if (ev.error === 'aborted') return; const bad = ev.error === 'not-allowed' || ev.error === 'service-not-allowed'; setMicState(bad ? 'Bloqueado' : 'Sem resposta', true); toast(bad ? 'Microfone bloqueado. Veja as instruções abaixo do botão.' : 'Não consegui ouvir. Tente de novo.'); };
+    r.start();
+  } catch (e) { setMicState('Não foi possível iniciar', true); }
+}
+function refreshMicState() {
+  try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({name:'microphone'}).then(r => { if (r.state === 'granted') setMicState('Permitido'); else if (r.state === 'denied') setMicState('Bloqueado', true); }).catch(() => {}); } catch (e) {}
+}
+
 /* ---------- Ajustes ---------- */
 function settingsHTML() {
   const s = db.settings;
@@ -2104,6 +2157,13 @@ function settingsHTML() {
         ${sup && perm === 'default' ? '<button class="btn primary sm" type="button" data-cmd="notif">Ativar notificações</button>' : ''}
         <button class="btn ghost sm" type="button" data-cmd="testnotif">Enviar notificação de teste</button>
       </div>
+    </section>
+    <section class="card">
+      <h2>Microfone</h2>
+      <p>Segure o botão do microfone para falar e solte para salvar. A permissão é pedida pelo iPhone na primeira vez e vale para o app.</p>
+      <div class="row"><span>Estado</span><span class="mic-st" id="micState">Toque em testar</span></div>
+      <div class="btns"><button class="btn primary sm" type="button" data-cmd="testmic">Liberar e testar microfone</button></div>
+      <p class="muted-s">Se estiver bloqueado: Ajustes do iPhone > Safari > Microfone (Permitir), e Privacidade e Segurança > Reconhecimento de Voz.</p>
     </section>
     <section class="card">
       <h2>Aparência</h2>
@@ -2344,6 +2404,7 @@ $('#content').addEventListener('click', e => {
       notify('Teste do Lista', 'Se você está vendo isto, os avisos estão funcionando.');
     }
     else if (c === 'clearfilters') { ui.tf = []; ui.seg = ''; ui.dfil = 'todas'; renderNav(); renderHeader(); renderContent(); }
+    else if (c === 'testmic') testMic();
     else if (c === 'share') exportBackup(false, true);
     else if (c === 'export') exportBackup(false);
     else if (c === 'exportall') exportBackup(true);
@@ -2599,12 +2660,139 @@ $('#quickForm').addEventListener('submit', e => {
   if (isMobile()) inp.blur();
 });
 $('#quickMic').addEventListener('click', () => openVoice(true));
-$('#fabMic').addEventListener('click', () => openVoice(true));
-$('#fabAdd').addEventListener('click', () => {
-  if (ui.view === 'ajustes') setView('todas');
-  window.scrollTo({top:0, behavior:'smooth'});
-  setTimeout(() => $('#quickInput').focus(), 150);
+// Caixa de adicionar (celular): tarefa, ou subtarefa quando uma tarefa esta aberta
+let addCtx = null;
+const openTask = () => (ui.sel ? find(ui.sel) : null) || null;
+function fitSheet() {
+  const vv = window.visualViewport; if (!vv) return;
+  $('#addSheet').style.paddingBottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px';
+}
+function openAddSheet() {
+  const t = openTask(); addCtx = t ? t.id : null;
+  $('#asLbl').textContent = t ? 'Nova subtarefa em "' + (t.title.length > 28 ? t.title.slice(0, 28) + '...' : t.title) + '"' : 'Nova tarefa';
+  $('#asInput').placeholder = t ? 'Nome da subtarefa' : 'Ex.: Protocolar licença sexta 10h #ESSE';
+  $('#asInput').value = ''; $('#asChips').innerHTML = '';
+  $('#addSheet').hidden = false; fitSheet();
+  $('#asInput').focus();
+}
+function closeAddSheet() { $('#addSheet').hidden = true; $('#asInput').blur(); addCtx = null; }
+function focusQuick() { if (isMobile()) openAddSheet(); else $('#quickInput').focus(); }
+function addSubTo(t, text) {
+  const nx = newSub(text); t.subtasks.push(nx); touch(t); save();
+  renderContent(); renderDetail(true);
+  return nx;
+}
+function undoSub(tid, sid) {
+  const t = find(tid); if (!t) return;
+  const i = t.subtasks.findIndex(y => y.id === sid); if (i < 0) return;
+  t.subtasks.splice(i, 1); touch(t); save(); renderContent(); renderDetail(true);
+}
+function createdToast(t) { toast('Criada: ' + t.title + (t.date ? ' - ' + dayLabel(t.date) : '') + (t.time ? ' ' + t.time : ''), 'Desfazer', () => { const i = db.tasks.findIndex(x => x.id === t.id); if (i >= 0) { db.tasks.splice(i, 1); if (ui.sel === t.id) ui.sel = null; save(); render(); } }); }
+$('#fabAdd').addEventListener('click', openAddSheet);
+$('#asCancel').addEventListener('click', closeAddSheet);
+$('#addSheet').addEventListener('click', e => { if (e.target.id === 'addSheet') closeAddSheet(); });
+$('#asInput').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  $('#asChips').innerHTML = v && !addCtx ? chipsHTML(parseText(v)) : '';
 });
+$('#addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#asInput').value.trim(); if (!v) return;
+  const t = addCtx && find(addCtx);
+  if (t) {
+    const nx = addSubTo(t, v);
+    closeAddSheet();
+    toast('Subtarefa criada: ' + nx.text, 'Desfazer', () => undoSub(t.id, nx.id));
+    return;
+  }
+  const nt = addFromText(v);
+  if (!nt) { toast('Escreva o nome da tarefa'); return; }
+  closeAddSheet(); render(); createdToast(nt);
+});
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitSheet); visualViewport.addEventListener('scroll', fitSheet); }
+
+// Voz estilo WhatsApp: segure para falar, solte para salvar, deslize para o lado para cancelar.
+// Um toque curto liga o modo "toque para iniciar, toque para salvar" (plano B se o aparelho nao deixar iniciar ao segurar).
+const hold = {on:false, released:false, t0:0, x0:0, acc:'', text:'', err:'', cancel:false, slide:false, mode:'hold', ctx:null, timer:null};
+const fabMicEl = $('#fabMic');
+function holdBar(txt, withCancel) { $('#holdBar').hidden = false; $('#hbTxt').textContent = txt; $('#hbCancel').hidden = !withCancel; }
+function holdListen() {
+  if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+  hold.text = '';
+  let r;
+  try {
+    r = new SR(); rec = r;
+    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    r.onresult = ev => { let t = ''; for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; hold.text = t.trim(); const all = (hold.acc + ' ' + hold.text).trim(); if (hold.on && !hold.released && !hold.slide) holdBar(all || 'Ouvindo...', hold.mode === 'toggle'); };
+    r.onerror = ev => { if (ev.error && ev.error !== 'aborted' && ev.error !== 'no-speech') hold.err = ev.error; };
+    r.onend = () => {
+      if (rec === r) rec = null;
+      if (hold.on && !hold.released && !hold.err) { hold.acc = (hold.acc + ' ' + hold.text).trim(); holdListen(); return; }
+      holdFinish();
+    };
+    r.start();
+  } catch (e) { hold.err = hold.err || 'start'; rec = null; holdFinish(); }
+}
+function holdStart(e) {
+  if (hold.on) { if (hold.mode === 'toggle') { e.preventDefault(); holdRelease(false); } return; }
+  e.preventDefault();
+  if (!SR) { toast('Este navegador não reconhece voz. Use o + e o microfone do teclado.'); return; }
+  Object.assign(hold, {on:true, released:false, t0:Date.now(), x0:e.clientX, acc:'', text:'', err:'', cancel:false, slide:false, mode:'hold', ctx:ui.sel && find(ui.sel) ? ui.sel : null});
+  try { fabMicEl.setPointerCapture(e.pointerId); } catch (x) {}
+  fabMicEl.classList.add('rec'); fabMicEl.classList.remove('cancel');
+  holdBar('Ouvindo... solte para salvar, deslize para o lado para cancelar', false);
+  holdListen();
+}
+function holdMove(e) {
+  if (!hold.on || hold.mode !== 'hold' || hold.released) return;
+  const sl = e.clientX - hold.x0 < -80;
+  if (sl !== hold.slide) { hold.slide = sl; fabMicEl.classList.toggle('cancel', sl); holdBar(sl ? 'Solte para cancelar' : (((hold.acc + ' ' + hold.text).trim()) || 'Ouvindo...'), false); }
+}
+function holdUp(e) {
+  if (!hold.on || hold.released) return;
+  if (hold.mode === 'hold' && !hold.slide && Date.now() - hold.t0 < 350) {
+    hold.mode = 'toggle'; holdBar('Ouvindo... toque no microfone para salvar', true); return;
+  }
+  holdRelease(hold.slide);
+}
+function holdRelease(cancel) {
+  if (!hold.on || hold.released) return;
+  hold.released = true; hold.cancel = !!cancel;
+  fabMicEl.classList.remove('rec', 'cancel');
+  holdBar(cancel ? 'Cancelando...' : 'Salvando...', false);
+  if (rec) { try { cancel ? rec.abort() : rec.stop(); } catch (e) {} clearTimeout(hold.timer); hold.timer = setTimeout(holdFinish, 2500); }
+  else holdFinish();
+}
+function holdFinish() {
+  if (!hold.on) return;
+  hold.on = false; clearTimeout(hold.timer);
+  if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+  $('#holdBar').hidden = true; fabMicEl.classList.remove('rec', 'cancel');
+  const txt = (hold.acc + ' ' + hold.text).trim();
+  if (hold.cancel) { toast('Gravação cancelada'); return; }
+  if (hold.err === 'not-allowed' || hold.err === 'service-not-allowed') { toast('Microfone bloqueado. Libere em Ajustes > Microfone.', null, null, false); return; }
+  if (hold.err === 'network') { toast('Sem internet para reconhecer a voz. Use o + e o microfone do teclado.'); return; }
+  if (!txt) { toast(hold.err ? 'Não consegui ouvir. Tente de novo.' : 'Não ouvi nada. Segure o botão enquanto fala.'); return; }
+  saveByVoice(txt);
+}
+function saveByVoice(txt) {
+  const t = hold.ctx && find(hold.ctx);
+  if (t) {
+    const nx = addSubTo(t, txt.charAt(0).toUpperCase() + txt.slice(1));
+    toast('Subtarefa criada: ' + nx.text, 'Desfazer', () => undoSub(t.id, nx.id));
+    return;
+  }
+  const nt = addFromText(txt, {voice:true});
+  if (!nt) { toast('Não entendi o nome da tarefa. Tente de novo.'); return; }
+  render(); createdToast(nt);
+}
+fabMicEl.addEventListener('pointerdown', holdStart);
+fabMicEl.addEventListener('pointermove', holdMove);
+fabMicEl.addEventListener('pointerup', holdUp);
+fabMicEl.addEventListener('pointercancel', () => holdRelease(true));
+fabMicEl.addEventListener('contextmenu', e => e.preventDefault());
+fabMicEl.addEventListener('click', e => e.preventDefault());
+$('#hbCancel').addEventListener('click', () => holdRelease(true));
 
 // Voz
 $('#vClose').addEventListener('click', closeVoice);
@@ -2618,6 +2806,7 @@ $('#vText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shift
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('#viewer').hidden) { closeViewer(); return; }
+    if (!$('#addSheet').hidden) { closeAddSheet(); return; }
     if (!$('#voice').hidden) { closeVoice(); return; }
     if (!$('#listModal').hidden) { closeListModal(); return; }
     if ($('#side').classList.contains('open')) { closeSide(); return; }
@@ -2626,7 +2815,7 @@ document.addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (!$('#voice').hidden || !$('#listModal').hidden) return;
-  if (e.key === 'n' || e.key === 'N') { e.preventDefault(); if (ui.view === 'ajustes') setView('todas'); $('#quickInput').focus(); }
+  if (e.key === 'n' || e.key === 'N') { e.preventDefault(); if (ui.view === 'ajustes') setView('todas'); focusQuick(); }
   if (e.key === 'm' || e.key === 'M') { e.preventDefault(); openVoice(true); }
 });
 
@@ -2835,7 +3024,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   if (acao) {
     history.replaceState(null, '', location.pathname);
     if (acao === 'voz') openVoice(false);
-    else if (acao === 'nova') $('#quickInput').focus();
+    else if (acao === 'nova') focusQuick();
     else handleNotifAction(acao, id, sidQ);
   }
   tick();
