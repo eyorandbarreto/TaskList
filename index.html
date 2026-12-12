@@ -182,7 +182,7 @@ h1 .dot{width:12px;height:12px}
 .sub-item .sub-txt:focus{border-bottom-color:var(--teal)}
 .sub-item.done .sub-txt{text-decoration:line-through;color:var(--soft)}
 .sub-item .icon-btn{width:36px;height:36px;color:var(--soft)}
-.sub-add{display:flex;gap:8px;margin-top:4px}
+.sub-add{display:flex;gap:8px;margin-top:4px;scroll-margin-bottom:240px}
 .sub-add input{flex:1;min-width:0;border:1px dashed #C9D0D5;border-radius:10px;padding:9px 12px;font-size:calc(14px * var(--fs,1));background:transparent;outline:none}
 .sub-add input:focus{border-color:var(--teal);border-style:solid}
 .d-actions{display:flex;gap:8px;margin-top:auto;padding-top:6px}
@@ -495,6 +495,49 @@ html[data-dark="1"] .tile.vid{background-color:#3A3F45}
 .att-grid .tile{width:100%;height:auto;aspect-ratio:1;border-radius:12px;font-size:15px}
 .att-nm{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-dark="1"] .sc-open,html[data-dark="1"] .lnk-go b{color:var(--navy)}
+
+/* v1.3.2: acordeão de subtarefas */
+.sub-cards{display:flex;flex-direction:column;gap:8px}
+.sub-card{background:var(--white);box-shadow:0 1px 3px rgba(10,28,49,.14);border:1px solid var(--line);border-radius:12px;padding:9px 12px;align-items:flex-start}
+.sub-card .ck{margin-top:2px}
+.sc-t{font-size:calc(15px * var(--fs,1));font-weight:600}
+.sc-ic{gap:8px;color:var(--soft)}
+.sc-ic .ic{font-size:calc(10.5px * var(--fs,1));font-weight:600;gap:3px}
+.sc-ic svg{width:11px;height:11px}
+.sc-ic .cs{font-size:calc(10.5px * var(--fs,1));padding:1px 6px;gap:3px;font-weight:600}
+.sc-ic .cs svg{width:10px;height:10px}
+.sub-card.open{flex-direction:column;align-items:stretch;padding:0;overflow:hidden;gap:0;box-shadow:0 3px 14px rgba(10,28,49,.16);border-color:var(--teal)}
+.sc-hero{display:block;width:100%;height:150px;border:none;padding:0;background-size:cover;background-position:center;background-color:var(--seg);cursor:pointer}
+.so-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px}
+.so-head{display:flex;align-items:flex-start;gap:10px}
+.so-head .ck{margin-top:4px;width:22px;height:22px;flex:none}
+.so-fold{width:34px;height:34px;flex:none;color:var(--muted)}
+.fld{border-radius:10px;cursor:pointer}
+.fld.so-title{flex:1;min-width:0;font-size:calc(17px * var(--fs,1));font-weight:700;line-height:1.3;padding:4px 6px;word-break:break-word}
+.so-title-in{width:100%;border:1px solid var(--teal);border-radius:8px;padding:6px 8px;font:inherit;font-size:max(16px,calc(17px * var(--fs,1)))!important;font-weight:700;resize:none;background:var(--white);color:inherit;outline:none;overflow:hidden}
+.fld:not(.so-title){display:flex;align-items:flex-start;gap:10px;padding:8px 6px;border-top:1px solid var(--line)}
+.fld .fl{flex:none;width:78px;font-size:calc(11px * var(--fs,1));font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.fld .fv{flex:1;min-width:0;font-size:calc(14.5px * var(--fs,1));font-weight:600;white-space:pre-wrap;word-break:break-word}
+.fld .fv.empty{color:var(--soft);font-weight:500}
+.fld.editing{cursor:default;background:var(--bg)}
+.fld .fe{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.fld .fe input,.fld .fe select,.fld .fe textarea{width:100%;border:1px solid var(--teal);border-radius:9px;background:var(--white);padding:8px 10px;font:inherit;font-weight:600;color:inherit;outline:none;min-width:0;box-sizing:border-box}
+.fld .fe textarea{resize:none;overflow:hidden}
+.so-sec{margin-top:6px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.so-st{font-size:calc(11px * var(--fs,1));font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.so-hint{font-size:calc(11px * var(--fs,1));color:var(--soft)}
+.so-del{align-self:flex-start;margin-top:8px;border:none;background:none;color:#B3402A;font-weight:700;font-size:calc(13px * var(--fs,1));padding:8px 6px;cursor:pointer}
+.lnk-list{display:flex;flex-direction:column;gap:8px}
+.lnk-row{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:12px;padding:2px 2px 2px 12px}
+.lnk-go{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:none;background:none;text-align:left;padding:8px 0;color:var(--deep)}
+.lnk-go span{min-width:0;display:flex;flex-direction:column}
+.lnk-go b{font-size:calc(14px * var(--fs,1));font-weight:700;color:var(--navy)}
+.lnk-go i{font-style:normal;font-size:calc(12px * var(--fs,1));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.att-it{min-width:0;display:flex;flex-direction:column;gap:4px}
+.att-grid .tile{width:100%;height:auto;aspect-ratio:1;border-radius:10px}
+.att-nm{font-size:calc(10.5px * var(--fs,1));font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-dark="1"] .sub-card{box-shadow:none}
 </style>
 </head>
 <body>
@@ -629,11 +672,11 @@ html[data-dark="1"] .sc-open,html[data-dark="1"] .lnk-go b{color:var(--navy)}
 'use strict';
 /* =====================================================================
    Lista - To Do List offline com voz e lembretes
-   Versão 1.3.1 - 12/12/2026
+   Versão 1.3.2 - 12/12/2026
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1515,35 +1558,76 @@ function barHTML(t, x) {
       </div>`}
     </div>`;
 }
-// Detalhes da subtarefa (abre ao tocar no card)
-function subSheetHTML(t) {
-  const i = t.subtasks.findIndex(y => y.id === ui.subOpen); if (i < 0) return '';
-  const x = t.subtasks[i];
+// Campos da subtarefa aberta: toque para editar, toque fora para fechar
+const FLD_LABEL = {date: 'Data', time: 'Hora', reminderMin: 'Lembrete', notes: 'Descrição'};
+function fldHTML(x, i, f, editing) {
+  if (f === 'text') {
+    if (editing) return `<div class="fld so-title editing" data-fld="text"><textarea class="so-title-in" rows="1" data-sf="text" data-i="${i}" placeholder="Subtarefa" aria-label="Título da subtarefa">${esc(x.text)}</textarea></div>`;
+    return `<div class="fld so-title" data-edit="text" role="button" tabindex="0">${esc(x.text || 'Subtarefa sem nome')}</div>`;
+  }
+  const lab = FLD_LABEL[f];
+  if (editing) {
+    let inp = '';
+    if (f === 'date') inp = `<input type="date" data-sf="date" data-i="${i}" value="${esc(x.date)}">${x.date ? `<button class="linkbtn" type="button" data-sclear="${i}">Sem data</button>` : ''}`;
+    else if (f === 'time') inp = `<input type="time" data-sf="time" data-i="${i}" value="${esc(x.time)}">`;
+    else if (f === 'reminderMin') inp = `<select data-sf="reminderMin" data-i="${i}">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${x.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    else inp = `<textarea data-sf="notes" data-i="${i}" rows="3" placeholder="Anotações desta subtarefa...">${esc(x.notes)}</textarea>`;
+    return `<div class="fld editing ${f}" data-fld="${f}"><span class="fl">${lab}</span><div class="fe">${inp}</div></div>`;
+  }
+  let v = '';
+  if (f === 'date') v = x.date ? esc(dayLabel(x.date)) : '';
+  else if (f === 'time') v = esc(x.time || '');
+  else if (f === 'reminderMin') v = x.reminderMin >= 0 ? esc((REMIND_OPTS.find(o => o[0] === x.reminderMin) || [0, ''])[1]) : '';
+  else v = esc(x.notes || '');
+  return `<div class="fld ${f}" data-edit="${f}" role="button" tabindex="0"><span class="fl">${lab}</span><span class="fv ${v ? '' : 'empty'}">${v || 'Adicionar'}</span></div>`;
+}
+function swapFld(f, editing) {
+  const t = find(ui.sel), card = detail.querySelector('.sub-card.open'); if (!t || !card) return null;
+  const i = t.subtasks.findIndex(y => y.id === ui.subOpen); if (i < 0) return null;
+  const old = card.querySelector(`[data-edit="${f}"],[data-fld="${f}"]`); if (!old) return null;
+  const tpl = document.createElement('div'); tpl.innerHTML = fldHTML(t.subtasks[i], i, f, editing);
+  const nu = tpl.firstElementChild; old.replaceWith(nu); return nu;
+}
+function closeEdit() {
+  const ed = detail.querySelector('.fld.editing'); if (!ed) return;
+  swapFld(ed.dataset.fld, false);
+}
+function openEdit(f) {
+  closeEdit();
+  const el = swapFld(f, true); if (!el) return;
+  const inp = el.querySelector('input,select,textarea'); if (!inp) return;
+  inp.focus();
+  if (inp.tagName === 'TEXTAREA') { autosize(inp); const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (e) {} }
+  else { try { if (inp.showPicker) inp.showPicker(); } catch (e) {} }
+  revealNode(el);
+}
+// Garante que um bloco fique visível acima do rodapé fixo
+function revealNode(n) {
+  const el = $('#detail'); if (!n || !el) return;
+  const bar = el.querySelector('.d-bar'), er = el.getBoundingClientRect(), r = n.getBoundingClientRect();
+  const bt = bar ? bar.getBoundingClientRect().top : er.bottom;
+  if (r.bottom > bt - 12) el.scrollTop += r.bottom - (bt - 12);
+  const r2 = n.getBoundingClientRect();
+  if (r2.top < er.top + 8) el.scrollTop -= (er.top + 8 - r2.top);
+}
+function subOpenHTML(t, x, i) {
+  const cover = (x.attachments || []).find(a => a.kind === 'image' && a.thumb);
   const atts = (x.attachments || []).map(a => `<div class="att-it">${tileHTML(a)}<span class="att-nm">${esc(a.name)}</span></div>`).join('');
-  const lnks = (x.links || []).map(l => `<div class="lnk-row"><button type="button" class="lnk-go" data-lnk="${l.id}">${sv(P.link, 18, 2)}<span><b>${esc(l.host || l.url)}</b><i>${esc(l.url)}</i></span></button><button type="button" class="icon-btn" data-lnkdel="${l.id}" aria-label="Remover link">${I.x}</button></div>`).join('');
-  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Subtarefa"><div class="sh-in">
-    <div class="sh-body">
-      <div class="d-head">
-        <button class="icon-btn" type="button" data-d="subclose" aria-label="Voltar">${I.x}</button>
-        <span class="d-status">Subtarefa de ${esc(t.title)}</span>
-        <button class="icon-btn" type="button" data-s="del" data-i="${i}" aria-label="Excluir subtarefa">${I.trash}</button>
+  const lnks = (x.links || []).map(l => `<div class="lnk-row"><button type="button" class="lnk-go" data-lnk="${l.id}">${sv(P.link, 16, 2)}<span><b>${esc(l.host || l.url)}</b><i>${esc(l.url)}</i></span></button><button type="button" class="icon-btn" data-lnkdel="${l.id}" aria-label="Remover link">${I.trash}</button></div>`).join('');
+  return `<div class="sub-card open ${x.done ? 'done' : ''}" data-sid="${x.id}">
+    ${cover ? `<button type="button" class="sc-hero" data-attopen="${cover.id}" style="background-image:url(${cover.thumb})" aria-label="Abrir foto ${esc(cover.name)}"></button>` : ''}
+    <div class="so-body">
+      <div class="so-head">
+        <input class="ck" type="checkbox" data-s="toggle" data-i="${i}" ${x.done ? 'checked' : ''} aria-label="Concluir subtarefa">
+        ${fldHTML(x, i, 'text', false)}
+        <button type="button" class="icon-btn so-fold" data-d="subclose" aria-label="Recolher subtarefa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
       </div>
-      <label class="sr" for="subTitle">Texto da subtarefa</label>
-      <textarea class="d-title" id="subTitle" rows="1" data-sf="text" data-i="${i}" placeholder="Subtarefa">${esc(x.text)}</textarea>
-      <label class="chk-row"><input class="ck" type="checkbox" data-s="toggle" data-i="${i}" ${x.done ? 'checked' : ''}> Concluída</label>
-      <div class="fields">
-        <label class="field"><span>Data</span><input type="date" data-sf="date" data-i="${i}" value="${esc(x.date)}"></label>
-        <label class="field"><span>Hora</span><input type="time" data-sf="time" data-i="${i}" value="${esc(x.time)}"></label>
-        <label class="field full"><span>Lembrete</span><select data-sf="reminderMin" data-i="${i}">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${x.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      </div>
-      ${x.date ? `<button class="linkbtn" type="button" data-sclear="${i}">Sem data</button>` : ''}
-      <label class="field full d-desc"><span>Descrição</span><textarea data-sf="notes" data-i="${i}" rows="3" placeholder="Anotações desta subtarefa...">${esc(x.notes)}</textarea></label>
-      ${lnks ? `<div><div class="sec-title"><span>Links</span><span>${(x.links || []).length}</span></div><div class="lnk-list">${lnks}</div></div>` : ''}
-      ${atts ? `<div><div class="sec-title"><span>Anexos</span><span>${(x.attachments || []).length}</span></div><div class="att-grid">${atts}</div></div>` : ''}
-      ${!lnks && !atts ? '<p class="muted-s">Nenhum anexo ou link. Use os botões abaixo para adicionar.</p>' : ''}
+      ${fldHTML(x, i, 'date', false)}${fldHTML(x, i, 'time', false)}${fldHTML(x, i, 'reminderMin', false)}${fldHTML(x, i, 'notes', false)}
+      ${lnks ? `<div class="so-sec"><div class="so-st">Links</div><div class="lnk-list">${lnks}</div></div>` : ''}
+      ${atts ? `<div class="so-sec"><div class="so-st">Anexos</div><div class="att-grid">${atts}</div><div class="so-hint">Segure um anexo para excluir</div></div>` : ''}
+      <button class="so-del" type="button" data-s="del" data-i="${i}">Excluir subtarefa</button>
     </div>
-    ${barHTML(t, x)}
-  </div></div>`;
+  </div>`;
 }
 function renderDetail(force) {
   const el = $('#detail');
@@ -1562,7 +1646,7 @@ function renderDetail(force) {
   const selId = selSubId(t);
   const created = new Date(t.createdAt).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
   const subCard = (x, i) => {
-    const cover = (x.attachments || []).find(a => a.kind === 'image' && a.thumb);
+    if (x.id === ui.subOpen) return subOpenHTML(t, x, i);
     const na = (x.attachments || []).length, nl = (x.links || []).length;
     const ic = [];
     const ch = subChipsHTML(x); if (ch) ic.push(ch);
@@ -1572,7 +1656,6 @@ function renderDetail(force) {
     return `<div class="sub-card ${x.done ? 'done' : ''}" data-sid="${x.id}">
       <input class="ck" type="checkbox" data-s="toggle" data-i="${i}" ${x.done ? 'checked' : ''} aria-label="Concluir subtarefa">
       <button class="sc-open" type="button" data-subopen="${x.id}" aria-label="Abrir subtarefa ${esc(x.text)}">
-        ${cover ? `<span class="sc-cover" style="background-image:url(${cover.thumb})"></span>` : ''}
         <span class="sc-t">${esc(x.text || 'Subtarefa sem nome')}</span>
         ${ic.length ? `<span class="sc-ic">${ic.join('')}</span>` : ''}
       </button>
@@ -1626,13 +1709,13 @@ function renderDetail(force) {
       <form class="sub-add" data-d="addsub" style="margin-top:8px"><label class="sr" for="subNew">Nova subtarefa</label><input id="subNew" type="text" placeholder="+ Adicionar subtarefa" autocomplete="off" enterkeyhint="done"><button class="sub-plus" type="submit" aria-label="Adicionar subtarefa">${I.plus}</button></form>
     </div>
     <div class="d-foot">Criada em ${created}${t.streak ? ' - concluída ' + plural(t.streak, 'vez', 'vezes') : ''}</div>
-    ${barHTML(t, null)}
-    ${ui.subOpen ? subSheetHTML(t) : ''}`;
-  autosize($('#dTitle')); autosize(el.querySelector('.d-desc textarea')); autosize(el.querySelector('.sheet .d-title'));
+    ${barHTML(t, null)}`;
+  autosize($('#dTitle')); autosize(el.querySelector('.d-desc textarea'));
+  { const bar = el.querySelector('.d-bar'); el.style.scrollPaddingBottom = ((bar ? bar.offsetHeight : 180) + 16) + 'px'; }
   if (keepScroll) el.scrollTop = keepScroll;
 }
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
-function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; renderContent(); renderDetail(true); if (isMobile()) $('#detail').scrollTop = 0; }
+function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; renderContent(); renderDetail(true); if (isMobile()) $('#detail').scrollTop = 0; if (sid) setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 60); }
 function closeDetail() { ui.sel = null; ui.subSel = null; ui.subOpen = null; renderContent(); renderDetail(); }
 
 /* ---------- Ações ---------- */
@@ -2190,12 +2273,11 @@ detail.addEventListener('input', e => {
   const sf = e.target.dataset.sf;
   if (sf) {
     const x = t.subtasks[+e.target.dataset.i]; if (!x) return;
-    if (sf === 'text') { autosize(e.target); x.text = e.target.value.replace(/\n/g, ' '); touch(t); save(); renderContent(); document.querySelectorAll('.sheet .dTgt').forEach(g => { g.textContent = x.text || 'Subtarefa sem nome'; }); return; }
-    if (sf === 'notes') { x.notes = e.target.value; touch(t); save(); return; }
+    if (sf === 'text') { autosize(e.target); x.text = e.target.value.replace(/\n/g, ' '); touch(t); save(); renderContent(); document.querySelectorAll('.dTgt').forEach(g => { g.innerHTML = targetLabel(t); }); return; }
+    if (sf === 'notes') { autosize(e.target); x.notes = e.target.value; touch(t); save(); return; }
     x[sf] = sf === 'reminderMin' ? +e.target.value : e.target.value;
     if (sf === 'time' && x.time && x.reminderMin < 0) {
-      x.reminderMin = db.settings.reminderMin;
-      const sel = e.target.closest('.sh-body').querySelector('[data-sf="reminderMin"]'); if (sel) sel.value = String(x.reminderMin);
+      x.reminderMin = db.settings.reminderMin; swapFld('reminderMin', false);
     }
     x.snoozeUntil = 0; x.notifiedFor = '';
     touch(t); save(); renderContent();
@@ -2220,12 +2302,15 @@ detail.addEventListener('change', e => {
 });
 detail.addEventListener('click', e => {
   const t = find(ui.sel); if (!t) return;
+  const edEl = e.target.closest('[data-edit]'), inEd = e.target.closest('.fld.editing');
+  if (!inEd) closeEdit();
+  if (edEl && !inEd) { openEdit(edEl.dataset.edit); return; }
   const d = e.target.closest('[data-d]');
   if (d && d.tagName === 'BUTTON') {
     if (d.dataset.d === 'close') closeDetail();
     else if (d.dataset.d === 'delete') deleteTask(t.id);
     else if (d.dataset.d === 'toggle') toggleTask(t.id);
-    else if (d.dataset.d === 'subclose') { ui.subOpen = null; renderContent(); renderDetail(true); }
+    else if (d.dataset.d === 'subclose') { ui.subOpen = null; renderDetail(true); }
     else if (d.dataset.d === 'cfg') { db.settings.cfgOpen = !db.settings.cfgOpen; save(); renderDetail(true); }
     else if (d.dataset.d === 'addlink') addLink(t);
     return;
@@ -2240,9 +2325,9 @@ detail.addEventListener('click', e => {
   if (trm) { t.tags = t.tags.filter(x => x !== trm.dataset.tagrm); touch(t); save(); renderNav(); renderHeader(); renderContent(); renderDetail(true); return; }
   if (lpFired) { lpFired = false; return; }
   const so = e.target.closest('[data-subopen]');
-  if (so) { ui.subSel = so.dataset.subopen; ui.subOpen = so.dataset.subopen; renderDetail(true); return; }
+  if (so) { const id = so.dataset.subopen; ui.subOpen = ui.subOpen === id ? null : id; ui.subSel = id; renderDetail(true); setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 30); return; }
   const ld = e.target.closest('[data-lnkdel]');
-  if (ld) { deleteLink(t, ld.dataset.lnkdel); return; }
+  if (ld) { if (confirm('Remover este link?')) deleteLink(t, ld.dataset.lnkdel); return; }
   const ao = e.target.closest('[data-attopen]');
   if (ao) { openAttachment(t, ao.dataset.attopen); return; }
   const lk = e.target.closest('[data-lnk]');
@@ -2313,8 +2398,13 @@ detail.addEventListener('submit', e => {
   const v = inp.value.trim(); if (!t || !v) return;
   const nx = newSub(v); t.subtasks.push(nx); ui.subSel = nx.id; touch(t); save();
   renderContent(); renderDetail(true);
-  $('#subNew').focus();
+  $('#subNew').focus(); keepAddVisible();
 });
+// Mantém o campo de nova subtarefa acima do rodapé fixo
+function keepAddVisible() {
+  const f = $('#detail .sub-add'); if (!f) return;
+  requestAnimationFrame(() => { revealNode(f); setTimeout(() => revealNode(f), 350); });
+}
 // Texto digitado e não confirmado vira subtarefa ao sair do campo
 detail.addEventListener('focusout', e => {
   if (e.target.id !== 'subNew') return;
@@ -2322,7 +2412,7 @@ detail.addEventListener('focusout', e => {
   if (!v || !t) return;
   if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.sub-plus')) return;
   const nx = newSub(v); t.subtasks.push(nx); ui.subSel = nx.id; touch(t); save();
-  renderContent(); renderDetail(true);
+  renderContent(); renderDetail(true); keepAddVisible();
 });
 
 // Adição rápida
