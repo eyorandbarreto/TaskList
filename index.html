@@ -217,7 +217,7 @@ h1 .dot{width:12px;height:12px}
   .main{padding:calc(16px + var(--st)) 16px calc(170px + var(--sb))}
   h1{font-size:calc(22px * var(--fs,1))}
   .arrow{width:44px;height:44px;border-radius:14px}
-  .detail{position:fixed;inset:0;z-index:50;height:auto;border-left:none;padding-bottom:calc(30px + var(--sb))}
+  .detail{position:fixed;inset:0;z-index:50;height:auto;border-left:none;padding-bottom:0}
   .quick .mic-btn,.quick .add-btn{display:none}
   .hint.kbd{display:none}
   .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--white);border-top:1px solid var(--line);justify-content:space-around;padding:8px 0 calc(8px + var(--sb))}
@@ -538,6 +538,15 @@ html[data-dark="1"] .sc-open,html[data-dark="1"] .lnk-go b{color:var(--navy)}
 .att-grid .tile{width:100%;height:auto;aspect-ratio:1;border-radius:10px}
 .att-nm{font-size:calc(10.5px * var(--fs,1));font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-dark="1"] .sub-card{box-shadow:none}
+
+/* v1.3.3: rodape fora da area rolavel (nao cobre nem deixa ver o conteudo passando por tras) */
+.detail{overflow:hidden;padding:0;gap:0}
+.d-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(14px + var(--st)) 20px 20px;display:flex;flex-direction:column;gap:16px}
+.d-scroll>*{flex-shrink:0}
+.detail>.d-bar{position:static;flex:none;margin:0;z-index:auto}
+@media (max-width:860px){.detail{padding:0}}
+.sub-add{scroll-margin-bottom:12px}
+.sc-hero{height:230px}
 </style>
 </head>
 <body>
@@ -672,11 +681,11 @@ html[data-dark="1"] .sub-card{box-shadow:none}
 'use strict';
 /* =====================================================================
    Lista - To Do List offline com voz e lembretes
-   Versão 1.3.2 - 12/12/2026
+   Versão 1.3.3 - 12/12/2026
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.3.2';
+const VERSION = '1.3.3';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1603,12 +1612,22 @@ function openEdit(f) {
 }
 // Garante que um bloco fique visível acima do rodapé fixo
 function revealNode(n) {
-  const el = $('#detail'); if (!n || !el) return;
-  const bar = el.querySelector('.d-bar'), er = el.getBoundingClientRect(), r = n.getBoundingClientRect();
-  const bt = bar ? bar.getBoundingClientRect().top : er.bottom;
-  if (r.bottom > bt - 12) el.scrollTop += r.bottom - (bt - 12);
+  const sc = $('#dScroll'); if (!n || !sc) return;
+  const er = sc.getBoundingClientRect(), r = n.getBoundingClientRect();
+  if (r.bottom > er.bottom - 12) sc.scrollTop += r.bottom - (er.bottom - 12);
   const r2 = n.getBoundingClientRect();
-  if (r2.top < er.top + 8) el.scrollTop -= (er.top + 8 - r2.top);
+  if (r2.top < er.top + 8) sc.scrollTop -= (er.top + 8 - r2.top);
+}
+// Foto grande do card aberto: carrega o arquivo original em vez da miniatura
+let heroUrls = [];
+async function loadHeroes() {
+  heroUrls.forEach(u => URL.revokeObjectURL(u)); heroUrls = [];
+  for (const h of document.querySelectorAll('#detail .sc-hero[data-attopen]')) {
+    try {
+      const blob = await idb.get(h.dataset.attopen); if (!blob || !h.isConnected) continue;
+      const u = URL.createObjectURL(blob); heroUrls.push(u); h.style.backgroundImage = 'url(' + u + ')';
+    } catch (e) {}
+  }
 }
 function subOpenHTML(t, x, i) {
   const cover = (x.attachments || []).find(a => a.kind === 'image' && a.thumb);
@@ -1637,7 +1656,8 @@ function renderDetail(force) {
   if (!t) { el.hidden = true; el.innerHTML = ''; el.dataset.id = ''; return; }
   el.hidden = false;
   if (!force && el.dataset.id === t.id) return;
-  const keepScroll = el.dataset.id === t.id ? el.scrollTop : 0;
+  const oldSc = el.querySelector('#dScroll');
+  const keepScroll = el.dataset.id === t.id && oldSc ? oldSc.scrollTop : 0;
   el.dataset.id = t.id;
   const tree = treeOf(t.listId);
   const allNames = [...new Set(db.tags.map(x => x.name))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -1661,7 +1681,7 @@ function renderDetail(force) {
       </button>
     </div>`;
   };
-  el.innerHTML = `
+  el.innerHTML = `<div class="d-scroll" id="dScroll">
     <div class="d-head">
       <button class="icon-btn" type="button" data-d="close" aria-label="Fechar detalhe">${I.x}</button>
       <span class="d-status">${t.done ? 'Concluída' : ''}</span>
@@ -1709,13 +1729,13 @@ function renderDetail(force) {
       <form class="sub-add" data-d="addsub" style="margin-top:8px"><label class="sr" for="subNew">Nova subtarefa</label><input id="subNew" type="text" placeholder="+ Adicionar subtarefa" autocomplete="off" enterkeyhint="done"><button class="sub-plus" type="submit" aria-label="Adicionar subtarefa">${I.plus}</button></form>
     </div>
     <div class="d-foot">Criada em ${created}${t.streak ? ' - concluída ' + plural(t.streak, 'vez', 'vezes') : ''}</div>
-    ${barHTML(t, null)}`;
+    </div>${barHTML(t, null)}`;
   autosize($('#dTitle')); autosize(el.querySelector('.d-desc textarea'));
-  { const bar = el.querySelector('.d-bar'); el.style.scrollPaddingBottom = ((bar ? bar.offsetHeight : 180) + 16) + 'px'; }
-  if (keepScroll) el.scrollTop = keepScroll;
+  if (keepScroll) $('#dScroll').scrollTop = keepScroll;
+  loadHeroes();
 }
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
-function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; renderContent(); renderDetail(true); if (isMobile()) $('#detail').scrollTop = 0; if (sid) setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 60); }
+function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; renderContent(); renderDetail(true); if (isMobile() && $('#dScroll')) $('#dScroll').scrollTop = 0; if (sid) setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 60); }
 function closeDetail() { ui.sel = null; ui.subSel = null; ui.subOpen = null; renderContent(); renderDetail(); }
 
 /* ---------- Ações ---------- */
