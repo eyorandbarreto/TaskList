@@ -564,6 +564,24 @@ html[data-dark="1"] .sub-card{box-shadow:none}
   .detail.inline>.d-bar{position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0;box-shadow:0 -4px 14px rgba(10,28,49,.12)}
   body.detail-open .main{padding-bottom:calc(270px + var(--sb))}
 }
+
+/* v1.5.0: filtros da aba Tarefas e pagina Listas */
+.dfil{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;margin-top:10px}
+.dfil::-webkit-scrollbar{display:none}
+.fl-lb{flex:none;min-width:38px;font-size:calc(11px * var(--fs,1));font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.dchip{flex:none;border:1px solid var(--line);background:var(--white);border-radius:999px;padding:7px 13px;font-size:calc(13.5px * var(--fs,1));font-weight:600;color:var(--navy)}
+.dchip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+.lcards{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.lcard{background:var(--white);border-radius:14px;display:flex;align-items:center;padding:2px 14px 2px 2px}
+.lc-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:none;background:none;padding:14px 12px;text-align:left;color:inherit}
+.lc-t{flex:1;display:flex;flex-direction:column;min-width:0}
+.lc-t b{font-size:calc(16px * var(--fs,1));font-weight:700}
+.lc-t small{font-size:calc(12.5px * var(--fs,1));color:var(--muted)}
+.empty-state .btn{margin-top:10px}
+.bk-last{font-weight:700;margin:6px 0 0}
+html[data-dark="1"] .dchip{background:#2A2A2C;border-color:#3A3A3C;color:#fff}
+html[data-dark="1"] .dchip[aria-pressed="true"]{background:#2F6BA3;border-color:#2F6BA3}
+html[data-dark="1"] .lcard{background:#1C1C1E}
 </style>
 </head>
 <body>
@@ -631,8 +649,7 @@ html[data-dark="1"] .sub-card{box-shadow:none}
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Abas">
-  <button class="tab" type="button" data-tab="hoje"><span data-icon="check"></span>Hoje</button>
-  <button class="tab" type="button" data-tab="semana"><span data-icon="cal"></span>Semana</button>
+  <button class="tab" type="button" data-tab="todas"><span data-icon="check"></span>Tarefas</button>
   <button class="tab" type="button" data-tab="listas"><span data-icon="list"></span>Listas</button>
   <button class="tab" type="button" data-tab="ajustes"><span data-icon="sliders"></span>Ajustes</button>
 </nav>
@@ -698,11 +715,11 @@ html[data-dark="1"] .sub-card{box-shadow:none}
 'use strict';
 /* =====================================================================
    Lista - To Do List offline com voz e lembretes
-   Versão 1.4.0 - 12/12/2026
+   Versão 1.5.0 - 12/12/2026
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -793,7 +810,7 @@ function fmtMin(n) {
 
 /* ---------- Dados ---------- */
 function defaultSettings() {
-  return {reminderMin:15, notify:true, summary:true, summaryTime:'07:00', lastSummary:'', defaultList:'pessoal', hideInstallTip:false, hideNotifTip:false, fontSize:'m', theme:'claro', cfgOpen:false};
+  return {reminderMin:15, notify:true, summary:true, summaryTime:'07:00', lastSummary:'', defaultList:'pessoal', hideInstallTip:false, hideNotifTip:false, fontSize:'m', theme:'claro', cfgOpen:false, lastBackup:0, backupSince:0, backupSnooze:0};
 }
 function defaultTags() {
   return ['ESSE', 'EDOM', 'EDIV', 'EIBI', 'MA', 'SSO'].map(c => ({id:'tg-' + c.toLowerCase(), name:c, parentId:null, listId:'trabalho'}));
@@ -1180,11 +1197,11 @@ function addFromText(text, opts = {}) {
   if (!p.title) return null;
   if (p.newList) p.listId = ensureList(p.newList).id;
   if (!p.listId && ui.view.startsWith('lista:')) p.listId = ui.view.slice(6);
-  if (!p.listId && !ui.view.startsWith('lista:') && ui.seg && (ui.view === 'hoje' || ui.view === 'semana')) p.listId = ui.seg;
+  if (!p.listId && !ui.view.startsWith('lista:') && ui.seg && ui.view === 'todas') p.listId = ui.seg;
   if (!p.listId) p.listId = db.settings.defaultList;
   p.tags = [];
   if (p.tagTokens.length) resolveTagTokens(p.listId, p.tagTokens, false).ids.forEach(id => { const tmp = {tags:p.tags}; addTagToTask(tmp, id); p.tags = tmp.tags; });
-  if (!p.date && ui.view === 'hoje') p.date = addDays(today(), ui.day || 0);
+  if (!p.date && ui.view === 'todas' && !ui.q) { if (ui.dfil === 'hoje') p.date = today(); else if (ui.dfil === 'amanha') p.date = addDays(today(), 1); }
   const t = makeTask(p);
   db.tasks.push(t);
   save();
@@ -1192,7 +1209,7 @@ function addFromText(text, opts = {}) {
 }
 
 /* ---------- Estado de interface ---------- */
-const ui = {view:'hoje', subSel:null, subOpen:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false};
+const ui = {view:'todas', dfil:'todas', subSel:null, subOpen:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false};
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isMobile = () => matchMedia('(max-width: 899px)').matches;
@@ -1218,9 +1235,15 @@ function counts() {
   };
 }
 function groupsFor(view) {
-  const gs = groupsBase(view);
-  const segOn = ui.seg && !ui.q && (view === 'hoje' || view === 'semana');
-  if (!ui.tf.length && !segOn) return gs;
+  let gs = groupsBase(view);
+  const segOn = ui.seg && !ui.q && view === 'todas';
+  const dOn = view === 'todas' && !ui.q && ui.dfil !== 'todas';
+  if (!ui.tf.length && !segOn && !dOn) return gs;
+  if (dOn) {
+    const keep = {hoje:['late', 'today'], amanha:['tomorrow'], d7:['late', 'today', 'tomorrow', 'next'], sem:['nodate']}[ui.dfil] || [];
+    gs = gs.filter(g => keep.includes(g.k));
+    if (ui.dfil === 'd7') gs = gs.map(g => g.k === 'next' ? Object.assign({}, g, {tasks:g.tasks.filter(t => t.date <= addDays(today(), 7))}) : g);
+  }
   return gs.map(g => Object.assign({}, g, {tasks:g.tasks.filter(t => passTags(t) && (!segOn || t.listId === ui.seg)), empty:''}));
 }
 function groupsBase(view) {
@@ -1283,9 +1306,7 @@ function render() { renderNav(); renderHeader(); renderContent(); renderDetail()
 function renderNav() {
   const c = counts();
   const smart = [
-    ['hoje', 'Hoje', I.today, c.today + c.late, c.late > 0],
-    ['semana', 'Próximos 7 dias', I.week, c.week, false],
-    ['todas', 'Todas', I.inbox, c.all, false],
+    ['todas', 'Tarefas', I.inbox, c.all, c.late > 0],
     ['concluidas', 'Concluídas', I.done, '', false]
   ];
   $('#navSmart').innerHTML = smart.map(([v, n, ic, k, late]) =>
@@ -1300,7 +1321,7 @@ function renderNav() {
     `<button type="button" class="stag ${ui.tf.includes(f) ? 'on' : ''}" data-tagf="${esc(f)}" aria-pressed="${ui.tf.includes(f)}">${esc(dispName(f))}${tcount.get(f) ? `<span>${tcount.get(f)}</span>` : ''}</button>`).join('')}</div>` : '';
   document.body.classList.toggle('view-ajustes', ui.view === 'ajustes' && !ui.q);
   document.querySelectorAll('.side .nav-btn[data-view="ajustes"]').forEach(b => b.classList.toggle('active', ui.view === 'ajustes'));
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.view || (b.dataset.tab === 'listas' && (ui.view.startsWith('lista:') || ui.view === 'todas' || ui.view === 'concluidas'))));
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.view || (b.dataset.tab === 'listas' && ui.view.startsWith('lista:')) || (b.dataset.tab === 'todas' && ui.view === 'concluidas')));
   const online = navigator.onLine;
   const perm = ('Notification' in window) ? Notification.permission : 'indisponivel';
   $('#sideFoot').innerHTML =
@@ -1313,17 +1334,13 @@ function renderNav() {
 }
 
 function renderHeader() {
-  let kick = '', title = 'Hoje';
-  const t0 = today();
+  let kick = '', title = 'Tarefas';
   if (ui.q) { kick = 'Resultado'; title = 'Busca'; }
-  else if (ui.view === 'hoje') {
-    const d = parseYmd(addDays(t0, ui.day));
-    kick = ui.day === 0 ? 'Hoje' : ui.day === 1 ? 'Amanhã' : ui.day === -1 ? 'Ontem' : (ui.day > 0 ? 'Daqui a ' + ui.day + ' dias' : 'Há ' + (-ui.day) + ' dias');
-    const w = d.toLocaleDateString('pt-BR', {weekday:'long'}).split('-')[0];
-    title = w.charAt(0).toUpperCase() + w.slice(1) + ', ' + d.getDate() + ' ' + d.toLocaleDateString('pt-BR', {month:'short'}).replace('.', '');
+  else if (ui.view === 'todas') {
+    const d = new Date(), w = d.toLocaleDateString('pt-BR', {weekday:'long'}).split('-')[0];
+    kick = w.charAt(0).toUpperCase() + w.slice(1) + ', ' + d.getDate() + ' ' + d.toLocaleDateString('pt-BR', {month:'short'}).replace('.', '');
   }
-  else if (ui.view === 'semana') { kick = 'Agenda'; title = 'Próximos 7 dias'; }
-  else if (ui.view === 'todas') { kick = 'Tarefas'; title = 'Todas'; }
+  else if (ui.view === 'listas') { kick = 'Organizar'; title = 'Listas'; }
   else if (ui.view === 'concluidas') { kick = 'Tarefas'; title = 'Concluídas'; }
   else if (ui.view === 'ajustes') { kick = 'Lista'; title = 'Ajustes'; }
   const isList = !ui.q && ui.view.startsWith('lista:');
@@ -1332,15 +1349,16 @@ function renderHeader() {
     $('#dateLabel').innerHTML = `Lista <button class="linkbtn" type="button" data-editlist="${l.id}">Editar</button>`;
     $('#viewTitle').innerHTML = `<i class="dot" style="background:${l.color}"></i>${esc(l.name)}`;
   } else {
-    $('#dateLabel').innerHTML = esc(kick) + (ui.view === 'hoje' && ui.day && !ui.q ? ' <button class="linkbtn" type="button" data-today="1">Voltar para hoje</button>' : '');
+    $('#dateLabel').innerHTML = esc(kick);
     $('#viewTitle').textContent = title;
   }
-  const arrows = !ui.q && (ui.view === 'hoje' || (isList && db.lists.length > 1));
+  const arrows = !ui.q && isList && db.lists.length > 1;
   $('#prevBtn').hidden = !arrows; $('#nextBtn').hidden = !arrows;
-  $('#prevBtn').setAttribute('aria-label', isList ? 'Lista anterior' : 'Dia anterior');
-  $('#nextBtn').setAttribute('aria-label', isList ? 'Próxima lista' : 'Próximo dia');
+  $('#prevBtn').setAttribute('aria-label', 'Lista anterior');
+  $('#nextBtn').setAttribute('aria-label', 'Próxima lista');
   $('#progress').innerHTML = summaryHTML();
-  $('#quickWrap').hidden = ui.view === 'ajustes'; $('#searchWrap').hidden = ui.view === 'ajustes' && !ui.q;
+  const bare = ui.view === 'ajustes' || ui.view === 'listas';
+  $('#quickWrap').hidden = bare; $('#searchWrap').hidden = bare && !ui.q;
 }
 function stepView(dir) {
   if (ui.view === 'hoje') { ui.day += dir; renderHeader(); renderContent(); window.scrollTo(0, 0); return; }
@@ -1352,7 +1370,7 @@ function stepView(dir) {
 }
 // Cartão escuro de resumo
 function summaryHTML() {
-  if (ui.q || ui.view === 'ajustes' || ui.view === 'concluidas') return '';
+  if (ui.q || ui.view === 'ajustes' || ui.view === 'concluidas' || ui.view === 'listas') return '';
   const t0 = today(), t7 = addDays(t0, 6);
   const segOn = ui.seg && (ui.view === 'hoje' || ui.view === 'semana');
   const pass = t => passTags(t) && (!segOn || t.listId === ui.seg);
@@ -1360,7 +1378,11 @@ function summaryHTML() {
   const doneT = db.tasks.filter(t => t.done && pass(t));
   const lateN = open.filter(t => t.date && t.date < t0).length;
   let lbl, n, right = '', pct = 0, cols;
-  if (ui.view === 'hoje' && !ui.day) {
+  if (ui.view === 'todas') {
+    const cc = counts(), dn = db.tasks.filter(t => t.done && t.doneAt && ymd(new Date(t.doneAt)) === t0).length, tot = cc.today + cc.late + dn;
+    lbl = 'Total em aberto'; n = cc.all; right = dn + (dn === 1 ? ' feita hoje' : ' feitas hoje'); pct = tot ? Math.round(dn / tot * 100) : 0;
+    cols = [['Atrasadas', cc.late], ['Hoje', cc.today], ['7 dias', cc.week]];
+  } else if (ui.view === 'hoje' && !ui.day) {
     const pend = open.filter(t => t.date && t.date <= t0);
     const dn = doneT.filter(t => t.doneAt && ymd(new Date(t.doneAt)) === t0).length;
     const tot = pend.length + dn;
@@ -1389,9 +1411,19 @@ function summaryHTML() {
     <div class="sum-cols">${cols.map(([a, v]) => `<div><span>${esc(a)}</span><b>${v}</b></div>`).join('')}</div></section>`;
 }
 function segHTML() {
-  if (ui.q || (ui.view !== 'hoje' && ui.view !== 'semana') || db.lists.length < 2) return '';
+  if (ui.q || ui.view !== 'todas') return '';
   if (ui.seg && !db.lists.find(l => l.id === ui.seg)) ui.seg = '';
-  return `<div class="lseg" role="group" aria-label="Filtrar por lista"><button type="button" data-seg="" aria-pressed="${!ui.seg}">Todas</button>${db.lists.map(l => `<button type="button" data-seg="${l.id}" aria-pressed="${ui.seg === l.id}">${esc(l.name)}</button>`).join('')}</div>`;
+  const D = [['todas', 'Todas'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['d7', '7 dias'], ['sem', 'Sem data']];
+  let h = `<div class="dfil" role="group" aria-label="Filtrar por data"><span class="fl-lb">Data</span>${D.map(([k, n]) => `<button type="button" class="dchip" data-dfil="${k}" aria-pressed="${ui.dfil === k}">${n}</button>`).join('')}</div>`;
+  if (db.lists.length >= 2) h += `<div class="dfil" role="group" aria-label="Filtrar por lista"><span class="fl-lb">Lista</span><button type="button" class="dchip" data-seg="" aria-pressed="${!ui.seg}">Todas</button>${db.lists.map(l => `<button type="button" class="dchip" data-seg="${l.id}" aria-pressed="${ui.seg === l.id}">${esc(l.name)}</button>`).join('')}</div>`;
+  return h;
+}
+function listasHTML() {
+  const rows = db.lists.map(l => {
+    const n = db.tasks.filter(t => !t.done && t.listId === l.id).length;
+    return `<div class="lcard"><button class="lc-main" type="button" data-view="lista:${l.id}"><i class="dot" style="background:${l.color};width:12px;height:12px"></i><span class="lc-t"><b>${esc(l.name)}</b><small>${n ? plural(n, 'tarefa', 'tarefas') + ' em aberto' : 'Nenhuma tarefa em aberto'}</small></span></button><button class="linkbtn" type="button" data-editlist="${l.id}">Editar</button></div>`;
+  }).join('');
+  return `<section class="lcards">${rows}<div class="list-tools"><button class="btn ghost sm" type="button" data-cmd="newlist">+ Nova lista</button></div><p class="muted-s">Toque em uma lista para ver as tarefas, as etiquetas e a árvore dela.</p></section>`;
 }
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function badgeColors(hex) {
@@ -1439,7 +1471,7 @@ function rowHTML(t, showDate) {
 }
 
 function bannerHTML() {
-  if (ui.view !== 'hoje' || ui.q) return '';
+  if (ui.view !== 'todas' || ui.q) return '';
   const s = db.settings;
   if (isIOS && !isStandalone() && !s.hideInstallTip) {
     return `<div class="banner"><p><b>Instale no iPhone</b> para usar offline e receber avisos: toque em Compartilhar e depois em "Adicionar à Tela de Início".</p><button class="x" type="button" data-banner="install">Agora não</button></div>`;
@@ -1449,6 +1481,12 @@ function bannerHTML() {
   }
   if ('Notification' in window && Notification.permission === 'default' && s.notify && !s.hideNotifTip) {
     return `<div class="banner"><p><b>Ative as notificações</b> para receber os lembretes das tarefas e o resumo do dia.</p><button class="btn primary" type="button" data-banner="notif">Ativar</button><button class="x" type="button" data-banner="notifx">Agora não</button></div>`;
+  }
+  if (!s.backupSince) { s.backupSince = Date.now(); save(); }
+  const ref = Math.max(s.lastBackup || 0, s.backupSince || 0);
+  if (db.tasks.length && Date.now() - ref > 7 * 864e5 && Date.now() > (s.backupSnooze || 0)) {
+    const dias = Math.floor((Date.now() - ref) / 864e5);
+    return `<div class="banner"><p><b>Faça um backup</b> das suas tarefas. ${s.lastBackup ? 'O último foi há ' + plural(dias, 'dia', 'dias') + '.' : 'Ainda não há nenhum backup.'}</p><button class="btn primary" type="button" data-banner="backup">Compartilhar backup</button><button class="x" type="button" data-banner="backupx">Depois</button></div>`;
   }
   return '';
 }
@@ -1490,7 +1528,7 @@ function tagbarHTML() {
 const detailHome = $('#detail').parentNode;
 function placeDetail() {
   const d = $('#detail'), c = $('#content');
-  if (isMobile() && ui.sel && ui.view === 'ajustes' && !ui.q) { ui.sel = null; ui.subSel = null; ui.subOpen = null; d.hidden = true; d.innerHTML = ''; d.dataset.id = ''; document.body.classList.remove('detail-open'); }
+  if (isMobile() && ui.sel && (ui.view === 'ajustes' || ui.view === 'listas') && !ui.q) { ui.sel = null; ui.subSel = null; ui.subOpen = null; d.hidden = true; d.innerHTML = ''; d.dataset.id = ''; document.body.classList.remove('detail-open'); }
   const inl = isMobile() && !!ui.sel && !d.hidden;
   d.classList.toggle('inline', inl);
   if (!inl) { if (d.parentNode !== detailHome) detailHome.appendChild(d); return; }
@@ -1512,8 +1550,9 @@ function renderContent() {
   ui.dirtyList = false;
   { const dd = document.getElementById('detail'); if (dd && c.contains(dd)) detailHome.appendChild(dd); }
   if (ui.view === 'ajustes' && !ui.q) { c.innerHTML = settingsHTML(); placeDetail(); return; }
+  if (ui.view === 'listas' && !ui.q) { c.innerHTML = listasHTML(); placeDetail(); return; }
   let html = bannerHTML() + segHTML() + tagbarHTML();
-  if ((ui.view === 'todas' || ui.view.startsWith('lista:')) && !ui.q) {
+  if (ui.view.startsWith('lista:') && !ui.q) {
     html += '<div class="list-tools"><button class="btn ghost sm" type="button" data-cmd="newlist">+ Nova lista</button>' +
       (ui.view.startsWith('lista:') ? '<button class="btn ghost sm" type="button" data-cmd="cleardates">Limpar datas da lista</button>' : '') + '</div>';
   }
@@ -1532,8 +1571,11 @@ function renderContent() {
     else html += '<div style="height:8px"></div>';
     html += '</section>';
   }
-  if (!total && !groups.some(g => g.empty)) html += `<div class="empty-state">${ui.tf.length ? 'Nenhuma tarefa aberta com ' + esc(ui.tf.map(dispName).join(' + ')) + ' nesta tela.' : 'Nenhuma tarefa por aqui.'}</div>`;
-  if (ui.view === 'hoje' && !ui.q) html += `<div class="ver">Lista v${VERSION}</div>`;
+  if (!total && !groups.some(g => g.empty)) {
+    const filt = ui.tf.length || (ui.view === 'todas' && (ui.seg || ui.dfil !== 'todas'));
+    html += filt ? `<div class="empty-state"><p><b>Nenhuma tarefa neste filtro</b></p><p>Você tem ${plural(counts().all, 'tarefa', 'tarefas')} em aberto no total.</p><button class="btn primary sm" type="button" data-cmd="clearfilters">Limpar filtros</button></div>` : '<div class="empty-state">Nenhuma tarefa por aqui.</div>';
+  }
+  if (ui.view === 'todas' && !ui.q) html += `<div class="ver">Lista v${VERSION}</div>`;
   c.innerHTML = html;
   placeDetail();
 }
@@ -1952,7 +1994,7 @@ function checkReminders() {
         if (c.today + c.late > 0) {
           const first = db.tasks.filter(t => !t.done && t.date === t0 && t.time).sort(cmpTasks)[0];
           notify('Seu dia: ' + plural(c.today, 'tarefa', 'tarefas') + (c.late ? ', ' + c.late + (c.late > 1 ? ' atrasadas' : ' atrasada') : ''),
-                 first ? 'Primeira às ' + first.time + ': ' + first.title : 'Toque para ver a lista de hoje.', {view:'hoje'});
+                 first ? 'Primeira às ' + first.time + ': ' + first.title : 'Toque para ver a lista de hoje.', {view:'todas', dfil:'hoje'});
         }
       }
     }
@@ -1963,8 +2005,8 @@ function handleNotifAction(action, id, sid) {
   const t = id && find(id);
   if (action === 'done' && t) { if (sid) { const x = t.subtasks.find(y => y.id === sid); if (x && !x.done) toggleSub(id, sid); } else if (!t.done) toggleTask(id); }
   else if (action === 'snooze' && t) { if (sid) snoozeSub(id, sid, 60); else snoozeTask(id, 60); }
-  else if (t) { setView(t.done ? 'concluidas' : 'hoje'); openDetail(id, sid); }
-  else setView('hoje');
+  else if (t) { setView(t.done ? 'concluidas' : 'todas'); openDetail(id, sid); }
+  else { ui.dfil = 'hoje'; setView('todas'); }
 }
 
 /* ---------- Voz ---------- */
@@ -2081,8 +2123,9 @@ function settingsHTML() {
     </section>
     <section class="card">
       <h2>Backup</h2>
-      <p>Os dados e anexos ficam salvos neste aparelho e funcionam sem internet. Exporte um backup para guardar ou levar para outro aparelho. O backup com anexos pode ficar grande.</p>
-      <div class="btns"><button class="btn ghost sm" type="button" data-cmd="export">Exportar backup</button><button class="btn ghost sm" type="button" data-cmd="exportall">Exportar com anexos</button><button class="btn ghost sm" type="button" data-cmd="import">Importar backup</button></div>
+      <p>Os dados e anexos ficam salvos neste aparelho e funcionam sem internet. Exporte um backup para guardar ou levar para outro aparelho. O backup com anexos pode ficar grande. "Compartilhar backup" abre o menu do aparelho, onde você escolhe Salvar em Arquivos, e-mail ou WhatsApp.</p>
+      <p class="bk-last">${db.settings.lastBackup ? 'Último backup: ' + new Date(db.settings.lastBackup).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'Nenhum backup feito ainda.'}</p>
+      <div class="btns"><button class="btn primary sm" type="button" data-cmd="share">Compartilhar backup</button><button class="btn ghost sm" type="button" data-cmd="export">Exportar backup</button><button class="btn ghost sm" type="button" data-cmd="exportall">Exportar com anexos</button><button class="btn ghost sm" type="button" data-cmd="import">Importar backup</button></div>
     </section>
     <section class="card">
       <h2>Sincronização</h2>
@@ -2094,7 +2137,7 @@ function settingsHTML() {
     </section>
   </div>`;
 }
-async function exportBackup(withFiles) {
+async function exportBackup(withFiles, share) {
   const data = JSON.parse(JSON.stringify(db));
   if (withFiles) {
     toast('Preparando backup com anexos...');
@@ -2104,12 +2147,26 @@ async function exportBackup(withFiles) {
     }
   }
   const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+  const name = 'lista-backup-' + (withFiles ? 'com-anexos-' : '') + today() + '.json';
+  const done = msg => { db.settings.lastBackup = Date.now(); save(); toast(msg); if (ui.view === 'ajustes') renderContent(); else if (ui.view === 'todas') renderContent(); };
+  if (share && navigator.share && window.File) {
+    try {
+      const file = new File([blob], name, {type:'application/json'});
+      if (!navigator.canShare || navigator.canShare({files:[file]})) {
+        await navigator.share({files:[file], title:'Backup da Lista', text:'Backup da Lista de ' + today()});
+        done('Backup compartilhado'); return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      console.warn('share falhou', e);
+    }
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'lista-backup-' + (withFiles ? 'com-anexos-' : '') + today() + '.json';
+  a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('Backup exportado');
+  done(share ? 'Este aparelho não abriu o compartilhamento. Backup baixado em Arquivos > Downloads' : 'Backup exportado');
 }
 function importBackup(file) {
   const fr = new FileReader();
@@ -2176,7 +2233,7 @@ $('#lmDelete').addEventListener('click', () => {
   db.tags = db.tags.filter(x => x.listId !== editingList.id);
   db.lists = db.lists.filter(l => l.id !== editingList.id);
   if (db.settings.defaultList === editingList.id) db.settings.defaultList = target.id;
-  if (ui.view === 'lista:' + editingList.id) ui.view = 'hoje';
+  if (ui.view === 'lista:' + editingList.id) ui.view = 'listas';
   save(); closeListModal(); render();
 });
 $('#listModal').addEventListener('click', e => { if (e.target.id === 'listModal') closeListModal(); });
@@ -2209,6 +2266,8 @@ document.addEventListener('click', e => {
   }
   const sg = e.target.closest('[data-seg]');
   if (sg) { ui.seg = sg.dataset.seg; renderHeader(); renderContent(); return; }
+  const dfb = e.target.closest('[data-dfil]');
+  if (dfb) { ui.dfil = dfb.dataset.dfil; renderHeader(); renderContent(); return; }
   if (e.target.closest('[data-today]')) { ui.day = 0; renderHeader(); renderContent(); return; }
   const tf = e.target.closest('[data-tagf]');
   if (tf) {
@@ -2224,7 +2283,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-editlist]');
   if (el) { openListModal(el.dataset.editlist); return; }
   const tab = e.target.closest('[data-tab]');
-  if (tab) { tab.dataset.tab === 'listas' ? openSide() : setView(tab.dataset.tab); return; }
+  if (tab) { setView(tab.dataset.tab); return; }
 });
 $('#prevBtn').addEventListener('click', () => stepView(-1));
 $('#nextBtn').addEventListener('click', () => stepView(1));
@@ -2268,6 +2327,8 @@ $('#content').addEventListener('click', e => {
     else if (k === 'notifx') { db.settings.hideNotifTip = true; save(); renderContent(); }
     else if (k === 'notif') requestNotif();
     else if (k === 'doinstall') doInstall();
+    else if (k === 'backup') exportBackup(false, true);
+    else if (k === 'backupx') { db.settings.backupSnooze = Date.now() + 2 * 864e5; save(); renderContent(); }
     return;
   }
   if (b.dataset.cmd) {
@@ -2277,6 +2338,8 @@ $('#content').addEventListener('click', e => {
       if (!('Notification' in window) || Notification.permission !== 'granted') { toast('Ative as notificações primeiro'); return; }
       notify('Teste do Lista', 'Se você está vendo isto, os avisos estão funcionando.');
     }
+    else if (c === 'clearfilters') { ui.tf = []; ui.seg = ''; ui.dfil = 'todas'; renderNav(); renderHeader(); renderContent(); }
+    else if (c === 'share') exportBackup(false, true);
     else if (c === 'export') exportBackup(false);
     else if (c === 'exportall') exportBackup(true);
     else if (c === 'tagren') {
@@ -2532,7 +2595,7 @@ $('#quickForm').addEventListener('submit', e => {
 $('#quickMic').addEventListener('click', () => openVoice(true));
 $('#fabMic').addEventListener('click', () => openVoice(true));
 $('#fabAdd').addEventListener('click', () => {
-  if (ui.view === 'ajustes') setView('hoje');
+  if (ui.view === 'ajustes') setView('todas');
   window.scrollTo({top:0, behavior:'smooth'});
   setTimeout(() => $('#quickInput').focus(), 150);
 });
@@ -2557,7 +2620,7 @@ document.addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (!$('#voice').hidden || !$('#listModal').hidden) return;
-  if (e.key === 'n' || e.key === 'N') { e.preventDefault(); if (ui.view === 'ajustes') setView('hoje'); $('#quickInput').focus(); }
+  if (e.key === 'n' || e.key === 'N') { e.preventDefault(); if (ui.view === 'ajustes') setView('todas'); $('#quickInput').focus(); }
   if (e.key === 'm' || e.key === 'M') { e.preventDefault(); openVoice(true); }
 });
 
