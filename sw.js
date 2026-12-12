@@ -1,9 +1,9 @@
 /* Lista - Service Worker
-   Versão 1.6.2 - 12/12/2026
+   Versão 2.0.0 - 12/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v1.6.2';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'lista-v2.0.0';
+const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

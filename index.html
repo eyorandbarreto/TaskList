@@ -242,6 +242,13 @@ h1 .dot{width:12px;height:12px}
   .group{padding:14px 14px 4px}
 }
 
+/* Sincronizacao */
+.sy-mail{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.sy-mail input{width:100%;border:1px solid #D5DADE;border-radius:10px;padding:11px 12px;font-size:16px;background:var(--white);color:inherit;outline:none}
+.sy-mail input:focus{border-color:var(--teal)}
+.sy-choices{display:flex;flex-direction:column;gap:8px}
+html[data-dark="1"] .sy-mail input{background:#0F1A24;border-color:#3A3F45}
+
 /* Caixa de adicionar e gravacao */
 .addsheet{position:fixed;inset:0;z-index:70;background:rgba(10,28,49,.45);display:flex;align-items:flex-end}
 .addsheet[hidden]{display:none}
@@ -751,6 +758,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
 <input type="file" id="importFile" hidden>
 
+<script src="firebase-config.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -759,7 +767,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.6.2';
+const VERSION = '2.0.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -958,6 +966,7 @@ function save() {
   db.updatedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
   catch (e) { toast('Não foi possível salvar no aparelho. Verifique o espaço livre.'); }
+  try { if (window.Sync) Sync.schedule(); } catch (e) {}
 }
 function makeTask(p = {}) {
   const now = Date.now();
@@ -1755,7 +1764,9 @@ async function loadHeroes() {
   heroUrls.forEach(u => URL.revokeObjectURL(u)); heroUrls = [];
   for (const h of document.querySelectorAll('#detail .sc-hero[data-attopen]')) {
     try {
-      const blob = await idb.get(h.dataset.attopen); if (!blob || !h.isConnected) continue;
+      let blob = await idb.get(h.dataset.attopen);
+      if (!blob && window.Sync && h.isConnected) blob = await Sync.fetchFile(h.dataset.attopen, true);
+      if (!blob || !h.isConnected) continue;
       const u = URL.createObjectURL(blob); heroUrls.push(u); h.style.backgroundImage = 'url(' + u + ')';
     } catch (e) {}
   }
@@ -2145,6 +2156,7 @@ function settingsHTML() {
     : isIOS ? 'No iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Necessário para receber notificações.'
     : 'No Chrome ou Edge: use o botão abaixo ou o ícone de instalar na barra de endereço.';
   return `<div class="cards">
+    ${window.Sync ? Sync.cardHTML() : ''}
     <section class="card">
       <h2>Notificações</h2>
       <p>Lembretes de cada tarefa com hora marcada e um resumo do dia. Nesta versão os avisos saem enquanto o app está aberto ou em segundo plano; com o servidor (etapa 2) chegarão mesmo com ele fechado.</p>
@@ -2242,7 +2254,7 @@ function importBackup(file) {
     catch (e) { toast('O arquivo escolhido não é um backup (não é um JSON válido)'); return; }
     if (d && Array.isArray(d.despesas)) { toast('Este é um backup do app de Pagamentos, não da Lista'); return; }
     if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.lists)) { toast('Este arquivo não é um backup da Lista (faltam tarefas ou listas)'); return; }
-    if (!confirm('Substituir as ' + db.tasks.length + ' tarefas atuais pelas ' + d.tasks.length + ' do backup?')) return;
+    if (!confirm('Substituir as ' + db.tasks.length + ' tarefas atuais pelas ' + d.tasks.length + ' do backup?' + (window.Sync && Sync.enabled() ? ' A nuvem também será atualizada.' : ''))) return;
     const files = d.files; delete d.files;
     const old = localStorage.getItem(KEY);
     try {
@@ -2405,6 +2417,7 @@ $('#content').addEventListener('click', e => {
     }
     else if (c === 'clearfilters') { ui.tf = []; ui.seg = ''; ui.dfil = 'todas'; renderNav(); renderHeader(); renderContent(); }
     else if (c === 'testmic') testMic();
+    else if (c.indexOf('sync') === 0) { if (window.Sync) Sync.cmd(c); }
     else if (c === 'share') exportBackup(false, true);
     else if (c === 'export') exportBackup(false);
     else if (c === 'exportall') exportBackup(true);
@@ -2984,7 +2997,8 @@ async function openAttachment(t, id) {
   const a = f.a;
   let blob = null;
   try { blob = await idb.get(id); } catch (e) {}
-  if (!blob) { toast('Este anexo não está salvo neste aparelho'); return; }
+  if (!blob && window.Sync) blob = await Sync.fetchFile(id);
+  if (!blob) { if (!window.Sync || !Sync.enabled()) toast('Este anexo não está salvo neste aparelho'); else toast('Este anexo ainda não chegou da nuvem. Tente de novo em instantes.'); return; }
   closeViewer();
   viewerUrl = URL.createObjectURL(blob);
   viewerCtx = {t, id};
@@ -3007,6 +3021,7 @@ async function deleteAttachment(t, id) {
   f.x.attachments = f.x.attachments.filter(x => x.id !== id);
   touch(t); save();
   try { await idb.del(id); } catch (e) {}
+  if (window.Sync) Sync.removeFile(id);
   closeViewer(); renderContent(); renderDetail(true);
   toast('Anexo excluído');
 }
@@ -3016,7 +3031,7 @@ async function cleanupFiles() {
     const used = new Set();
     db.tasks.forEach(t => subAtts(t).forEach(a => used.add(a.id)));
     const keys = await idb.keys();
-    for (const k of keys) if (!used.has(k)) await idb.del(k);
+    for (const k of keys) if (!used.has(k)) { await idb.del(k); if (window.Sync) Sync.removeFile(k); }
   } catch (e) {}
 }
 $('#vwClose').addEventListener('click', closeViewer);
@@ -3043,6 +3058,367 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   }
   tick();
   setTimeout(cleanupFiles, 8000);
+})();
+</script>
+<script>
+/* ---------- Sincronização (v2.0.0) ---------- */
+(function () {
+  'use strict';
+  const SKEY = 'lista.sync.v1';
+  const cfg = window.FIREBASE_CONFIG || {};
+  const configured = !!(cfg.apiKey && cfg.projectId);
+  const S0 = () => ({enabled:false, uid:'', email:'', shadow:{}, meta:{h:'', u:0}, uploaded:{}, lastSync:0, first:false, storageErr:''});
+  let st; try { st = Object.assign(S0(), JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { st = S0(); }
+  const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
+  let ad = null, user = null, unsub = null, pushing = false, again = false, timer = null, filesBusy = false, fileProg = '', errMsg = '', mailForm = false, busyAuth = false;
+  let status = configured ? (st.enabled ? 'conectando' : 'off') : 'naoconfig';
+  const META_KEYS = ['defaultList', 'reminderMin', 'summary', 'summaryTime'];
+  const TASK_SKIP = ['notifiedFor', 'snoozeUntil', 'updatedAt'];
+
+  // ---- utilidades
+  function canon(o) {
+    if (Array.isArray(o)) return '[' + o.map(canon).join(',') + ']';
+    if (o && typeof o === 'object') return '{' + Object.keys(o).sort().filter(k => o[k] !== undefined).map(k => JSON.stringify(k) + ':' + canon(o[k])).join(',') + '}';
+    return JSON.stringify(o === undefined ? null : o);
+  }
+  function hash(str) {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  function view(t) {
+    const o = JSON.parse(JSON.stringify(t));
+    TASK_SKIP.forEach(k => delete o[k]);
+    (o.subtasks || []).forEach(x => { delete x.notifiedFor; delete x.snoozeUntil; });
+    return o;
+  }
+  const hashTask = t => hash(canon(view(t)));
+  function metaView() { const s = {}; META_KEYS.forEach(k => { s[k] = db.settings[k]; }); return {lists:db.lists, tags:db.tags, settings:s}; }
+  const hashMeta = () => hash(canon(metaView()));
+  function taskDoc(t) {
+    const o = view(t); o.updatedAt = t.updatedAt || Date.now(); o.deleted = false;
+    if (JSON.stringify(o).length > 900000) (o.subtasks || []).forEach(x => (x.attachments || []).forEach(a => { delete a.thumb; }));
+    return o;
+  }
+  function fromDoc(r) {
+    const t = JSON.parse(JSON.stringify(r)); delete t.deleted;
+    t.notifiedFor = ''; t.snoozeUntil = 0;
+    migrateSubs(t);
+    t.subtasks.forEach(x => { x.notifiedFor = ''; x.snoozeUntil = 0; });
+    return t;
+  }
+  const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+  function renderSoon() {
+    try {
+      if (ui.sel && !find(ui.sel)) { ui.sel = null; ui.subSel = null; ui.subOpen = null; }
+      if (typeof textFocusInDetail === 'function' && textFocusInDetail()) { renderNav(); renderContent(); return; }
+      render();
+    } catch (e) { console.warn(e); }
+  }
+  function refreshUI() { try { if (ui.view === 'ajustes' && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderContent(); } catch (e) {} }
+  function friendly(e) {
+    const c = String(e && (e.code || e.message) || e);
+    if (/permission-denied|unauthorized/.test(c)) return 'Sem permissão no Firebase. Confira as regras de segurança.';
+    if (/unavailable|network|offline|failed to fetch/i.test(c)) return 'Sem conexão com o Firebase.';
+    if (/popup-closed|cancelled-popup/.test(c)) return 'Login cancelado.';
+    if (/invalid-credential|wrong-password|user-not-found/.test(c)) return 'E-mail ou senha incorretos.';
+    if (/email-already-in-use/.test(c)) return 'Este e-mail já tem conta. Use Entrar.';
+    if (/weak-password/.test(c)) return 'Senha fraca. Use pelo menos 6 caracteres.';
+    if (/invalid-email/.test(c)) return 'E-mail inválido.';
+    if (/operation-not-allowed/.test(c)) return 'Este tipo de login não está ativado no Firebase.';
+    if (/unauthorized-domain/.test(c)) return 'Este endereço não está nos domínios autorizados do Firebase.';
+    return String(e && e.message || e).slice(0, 140);
+  }
+
+  // ---- adaptador do Firebase (único trecho que usa o SDK)
+  async function makeFirebase() {
+    const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    const [A, AU, F, ST] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js'), import(B + 'firebase-storage.js')]);
+    let app, auth, fs, stg = null;
+    return {
+      async init() {
+        app = A.initializeApp(cfg); auth = AU.getAuth(app); fs = F.getFirestore(app);
+        try { if (cfg.storageBucket) stg = ST.getStorage(app); } catch (e) { stg = null; }
+        AU.getRedirectResult(auth).catch(e => { errMsg = friendly(e); });
+      },
+      onAuth(cb) { AU.onAuthStateChanged(auth, u => cb(u ? {uid:u.uid, email:u.email || ''} : null)); },
+      async signInGoogle() {
+        const p = new AU.GoogleAuthProvider();
+        try { await AU.signInWithPopup(auth, p); }
+        catch (e) {
+          if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) await AU.signInWithRedirect(auth, p);
+          else throw e;
+        }
+      },
+      async signInEmail(em, pw, create) { if (create) await AU.createUserWithEmailAndPassword(auth, em, pw); else await AU.signInWithEmailAndPassword(auth, em, pw); },
+      async signOut() { await AU.signOut(auth); },
+      async fetchAll(uid) {
+        const [ts, ms] = await Promise.all([F.getDocs(F.collection(fs, 'users', uid, 'tasks')), F.getDoc(F.doc(fs, 'users', uid, 'meta', 'state'))]);
+        return {tasks:ts.docs.map(d => d.data()), meta:ms.exists() ? ms.data() : null};
+      },
+      listen(uid, onT, onM, onE) {
+        const u1 = F.onSnapshot(F.collection(fs, 'users', uid, 'tasks'), snap => {
+          const out = []; snap.docChanges().forEach(c => { if (c.type !== 'removed' && !c.doc.metadata.hasPendingWrites) out.push(c.doc.data()); });
+          if (out.length) onT(out);
+        }, onE);
+        const u2 = F.onSnapshot(F.doc(fs, 'users', uid, 'meta', 'state'), s => { if (s.exists() && !s.metadata.hasPendingWrites) onM(s.data()); }, onE);
+        return () => { u1(); u2(); };
+      },
+      async commit(uid, tasks, meta) {
+        const ops = tasks.map(d => ['t', d]); if (meta) ops.push(['m', meta]);
+        for (let i = 0; i < ops.length; i += 400) {
+          const b = F.writeBatch(fs);
+          ops.slice(i, i + 400).forEach(([k, d]) => b.set(k === 't' ? F.doc(fs, 'users', uid, 'tasks', d.id) : F.doc(fs, 'users', uid, 'meta', 'state'), d));
+          await b.commit();
+        }
+      },
+      storage: {
+        ok: () => !!stg,
+        upload: (uid, id, blob) => new Promise((res, rej) => {
+          const t = ST.uploadBytesResumable(ST.ref(stg, 'users/' + uid + '/files/' + id), blob, {contentType:blob.type || 'application/octet-stream'});
+          t.on('state_changed', null, rej, res);
+        }),
+        download: (uid, id) => ST.getBlob(ST.ref(stg, 'users/' + uid + '/files/' + id)),
+        remove: (uid, id) => ST.deleteObject(ST.ref(stg, 'users/' + uid + '/files/' + id))
+      }
+    };
+  }
+
+  // ---- reconciliação: tarefas vindas da nuvem (a alteração mais recente vence, tarefa por tarefa)
+  function applyTask(r) {
+    const id = r.id; if (!id) return false;
+    const local = db.tasks.find(t => t.id === id), sh = st.shadow[id];
+    if (r.deleted) {
+      if (local && (local.updatedAt || 0) <= (r.updatedAt || 0)) { db.tasks = db.tasks.filter(t => t !== local); st.shadow[id] = {d:1, u:r.updatedAt || 0}; return true; }
+      if (!local) { st.shadow[id] = {d:1, u:r.updatedAt || 0}; }
+      return false;
+    }
+    const t = fromDoc(r);
+    if (!local) {
+      if (sh && (!sh.d || sh.u >= (r.updatedAt || 0))) return false; // apagada neste aparelho
+      db.tasks.push(t); st.shadow[id] = {h:hashTask(t), u:t.updatedAt || 0}; return true;
+    }
+    if ((r.updatedAt || 0) > (local.updatedAt || 0)) {
+      t.notifiedFor = local.notifiedFor || ''; t.snoozeUntil = local.snoozeUntil || 0;
+      t.subtasks.forEach(x => { const o = (local.subtasks || []).find(y => y.id === x.id); if (o) { x.notifiedFor = o.notifiedFor || ''; x.snoozeUntil = o.snoozeUntil || 0; } });
+      db.tasks[db.tasks.indexOf(local)] = t; st.shadow[id] = {h:hashTask(t), u:t.updatedAt || 0}; return true;
+    }
+    if (hashTask(local) === hashTask(t)) st.shadow[id] = {h:hashTask(local), u:local.updatedAt || 0};
+    return false;
+  }
+  function applyMeta(m, force) {
+    if (!m) return false;
+    if (!force && (m.updatedAt || 0) <= st.meta.u) return false;
+    if (Array.isArray(m.lists) && m.lists.length) db.lists = JSON.parse(JSON.stringify(m.lists));
+    if (Array.isArray(m.tags)) db.tags = JSON.parse(JSON.stringify(m.tags));
+    META_KEYS.forEach(k => { if (m.settings && m.settings[k] !== undefined) db.settings[k] = m.settings[k]; });
+    if (!db.lists.find(l => l.id === db.settings.defaultList)) db.settings.defaultList = db.lists[0].id;
+    db.tasks.forEach(t => { if (!db.lists.find(l => l.id === t.listId)) t.listId = db.lists[0].id; });
+    st.meta = {h:hashMeta(), u:m.updatedAt || 0};
+    return true;
+  }
+  function pull(docs, meta) {
+    let ch = false;
+    if (meta && applyMeta(meta)) ch = true;
+    (docs || []).forEach(r => { if (applyTask(r)) ch = true; });
+    persist();
+    if (ch) { saveLocal(); renderSoon(); }
+    st.lastSync = Date.now(); status = 'ok'; errMsg = ''; refreshUI();
+  }
+
+  function askMode(nCloud, nLocal) {
+    return new Promise(res => {
+      const w = document.createElement('div'); w.className = 'modal'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
+      w.innerHTML = `<div class="m-box"><h2>Juntar os dados?</h2><p style="margin:6px 0 12px;line-height:1.45">Este aparelho tem ${nLocal} tarefa(s) e a nuvem já tem ${nCloud}. Como quer continuar?</p>
+        <div class="sy-choices"><button class="btn primary" type="button" data-m="merge">Juntar os dois (recomendado)</button><button class="btn ghost" type="button" data-m="cloud">Usar só o que está na nuvem</button><button class="btn ghost" type="button" data-m="local">Usar só o que está neste aparelho</button></div></div>`;
+      document.body.appendChild(w);
+      w.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; w.remove(); res(b.dataset.m); });
+    });
+  }
+  async function firstSync() {
+    const all = await ad.fetchAll(st.uid);
+    const cloudLive = all.tasks.filter(d => !d.deleted);
+    const hasCloud = cloudLive.length > 0 || !!all.meta, hasLocal = db.tasks.length > 0;
+    let mode = 'merge';
+    if (!hasCloud) mode = 'local'; else if (!hasLocal) mode = 'cloud'; else mode = await askMode(cloudLive.length, db.tasks.length);
+    if (mode === 'cloud') { db.tasks = []; st.shadow = {}; st.meta = {h:'', u:0}; }
+    if (mode === 'local') {
+      const ids = new Set(db.tasks.map(t => t.id));
+      all.tasks.forEach(d => { if (!d.deleted && !ids.has(d.id)) st.shadow[d.id] = {h:'x', u:d.updatedAt || 0}; }); // vira exclusão na nuvem
+      st.meta = {h:'', u:0};
+    } else {
+      all.tasks.forEach(r => applyTask(r));
+      if (all.meta) applyMeta(all.meta, mode === 'cloud');
+    }
+    st.first = true; persist(); saveLocal(); renderSoon();
+  }
+
+  // ---- envio das alterações deste aparelho
+  function localChanges() {
+    const ch = [], del = [], ids = new Set();
+    for (const t of db.tasks) { ids.add(t.id); const sh = st.shadow[t.id]; if (!sh || sh.d || sh.h !== hashTask(t)) ch.push(t); }
+    for (const id in st.shadow) if (!ids.has(id) && !st.shadow[id].d) del.push(id);
+    return {ch, del};
+  }
+  async function push() {
+    if (!ad || !user || !st.first) return;
+    if (pushing) { again = true; return; }
+    pushing = true;
+    try {
+      do {
+        again = false;
+        const {ch, del} = localChanges(), mh = hashMeta(), metaCh = mh !== st.meta.h;
+        if (!ch.length && !del.length && !metaCh) break;
+        const now = Date.now(), docs = [], newShadow = {};
+        ch.forEach(t => {
+          const sh = st.shadow[t.id];
+          if (sh && (sh.d || t.updatedAt === sh.u)) t.updatedAt = Math.max(now, (sh.u || 0) + 1);
+          if (!t.updatedAt) t.updatedAt = now;
+          newShadow[t.id] = {h:hashTask(t), u:t.updatedAt}; docs.push(taskDoc(t));
+        });
+        del.forEach(id => { newShadow[id] = {d:1, u:now}; docs.push({id, deleted:true, updatedAt:now}); });
+        let metaDoc = null;
+        if (metaCh) { metaDoc = Object.assign(metaView(), {updatedAt:now}); }
+        status = 'enviando'; refreshUI();
+        await ad.commit(st.uid, docs, metaDoc);
+        Object.assign(st.shadow, newShadow);
+        if (metaDoc) st.meta = {h:mh, u:now};
+        st.lastSync = Date.now(); saveLocal(); persist();
+      } while (again);
+      status = 'ok'; errMsg = '';
+    } catch (e) { status = navigator.onLine ? 'erro' : 'offline'; errMsg = friendly(e); again = false; }
+    finally { pushing = false; refreshUI(); }
+    filesLoop();
+  }
+
+  // ---- anexos (Firebase Storage)
+  function allAtts() { const l = []; db.tasks.forEach(t => subAtts(t).forEach(a => l.push(a))); return l; }
+  async function filesLoop() {
+    if (filesBusy || !user || !ad || !ad.storage || !ad.storage.ok() || st.storageErr) return;
+    filesBusy = true;
+    try {
+      const todo = allAtts().filter(a => !st.uploaded[a.id]); let n = 0;
+      for (const a of todo) {
+        let blob = null; try { blob = await idb.get(a.id); } catch (e) {}
+        if (!blob) continue;
+        fileProg = 'Enviando anexo ' + (++n) + ' de ' + todo.length; refreshUI();
+        await ad.storage.upload(st.uid, a.id, blob);
+        st.uploaded[a.id] = 1; persist();
+      }
+    } catch (e) {
+      const c = String(e && e.code || e);
+      if (/unauthorized|bucket-not-found|project-not-found|quota/.test(c)) { st.storageErr = friendly(e); if (/bucket-not-found|project-not-found/.test(c)) st.storageErr = 'O Storage ainda não está ativo no Firebase.'; persist(); }
+    } finally { filesBusy = false; fileProg = ''; refreshUI(); }
+  }
+  async function fetchFile(id, quiet) {
+    if (!user || !ad || !ad.storage || !ad.storage.ok() || st.storageErr) return null;
+    try {
+      if (!quiet) toast('Baixando o anexo...', null, null, true);
+      const b = await ad.storage.download(st.uid, id);
+      if (b) { await idb.put(id, b); st.uploaded[id] = 1; persist(); }
+      if (!quiet) hideToast();
+      return b || null;
+    } catch (e) {
+      if (!quiet) toast('Não consegui baixar o anexo (' + friendly(e) + ')');
+      return null;
+    }
+  }
+  function removeFile(id) {
+    if (!user || !ad || !ad.storage || !ad.storage.ok() || !st.uploaded[id]) return;
+    ad.storage.remove(st.uid, id).catch(() => {}); delete st.uploaded[id]; persist();
+  }
+
+  // ---- ciclo de vida
+  function onUser(u) {
+    if (u && user && user.uid === u.uid) return;
+    user = u;
+    if (!u) {
+      if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
+      status = st.enabled ? 'deslogado' : 'off'; refreshUI(); return;
+    }
+    if (st.uid && st.uid !== u.uid) { const keep = st.uploaded; st = S0(); }
+    st.uid = u.uid; st.email = u.email; st.enabled = true; st.storageErr = ''; persist();
+    connect();
+  }
+  async function connect() {
+    status = 'conectando'; errMsg = ''; refreshUI();
+    try {
+      if (!st.first) await firstSync();
+      if (unsub) { try { unsub(); } catch (e) {} }
+      unsub = ad.listen(st.uid, docs => pull(docs, null), m => pull([], m), e => { status = navigator.onLine ? 'erro' : 'offline'; errMsg = friendly(e); refreshUI(); });
+      status = 'ok'; st.lastSync = Date.now(); persist(); refreshUI();
+      push();
+    } catch (e) { status = navigator.onLine ? 'erro' : 'offline'; errMsg = friendly(e); refreshUI(); }
+  }
+  async function start() {
+    if (!configured) return;
+    if (!navigator.onLine && !window.__SYNC_ADAPTER) { status = st.enabled ? 'offline' : 'off'; return; }
+    try {
+      if (!ad) { ad = window.__SYNC_ADAPTER || await makeFirebase(); await ad.init(cfg); ad.onAuth(onUser); }
+    } catch (e) { ad = null; status = st.enabled ? 'offline' : 'off'; errMsg = friendly(e); refreshUI(); }
+  }
+  window.addEventListener('online', () => { if (!configured) return; if (!ad) start(); else if (user) { connect(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && user) { push(); } });
+
+  async function authRun(fn) {
+    if (busyAuth) return; busyAuth = true; errMsg = ''; status = 'conectando'; refreshUI();
+    try { if (!ad) await start(); if (!ad) throw new Error('Sem conexão. Tente de novo quando houver internet.'); await fn(); }
+    catch (e) { errMsg = friendly(e); status = 'off'; toast(errMsg); }
+    finally { busyAuth = false; refreshUI(); }
+  }
+
+  function statusText() {
+    const hm = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    return {off:'Desligada', conectando:'Conectando...', enviando:'Enviando alterações...', offline:'Sem internet, sincroniza ao voltar', deslogado:'Entre de novo para sincronizar',
+      erro:'Erro: ' + errMsg, ok:'Sincronizado' + (st.lastSync ? ' às ' + hm(st.lastSync) : '')}[status] || '';
+  }
+  function cardHTML() {
+    if (!configured) return `<section class="card"><h2>Sincronização</h2><p>A sincronização ainda não foi configurada neste app. Falta preencher o arquivo firebase-config.js.</p></section>`;
+    if (!user) {
+      return `<section class="card"><h2>Sincronização</h2>
+        <p>Entre com a sua conta para manter o celular e o computador iguais, com tarefas, subtarefas e anexos.</p>
+        ${status === 'conectando' ? '<div class="row"><span>Estado</span><span>Conectando...</span></div>' : ''}
+        ${errMsg ? `<div class="row"><span class="status-bad">${esc(errMsg)}</span></div>` : ''}
+        <div class="btns"><button class="btn primary sm" type="button" data-cmd="syncin">Entrar com Google</button><button class="btn ghost sm" type="button" data-cmd="syncmail">${mailForm ? 'Fechar e-mail' : 'Entrar com e-mail e senha'}</button></div>
+        ${mailForm ? `<div class="sy-mail"><label class="sr" for="syEmail">E-mail</label><input id="syEmail" type="email" autocomplete="email" placeholder="E-mail"><label class="sr" for="syPass">Senha</label><input id="syPass" type="password" autocomplete="current-password" placeholder="Senha (6 caracteres ou mais)"><div class="btns"><button class="btn primary sm" type="button" data-cmd="syncmailin">Entrar</button><button class="btn ghost sm" type="button" data-cmd="syncmailup">Criar conta</button></div></div>` : ''}
+      </section>`;
+    }
+    const n = allAtts().length, up = allAtts().filter(a => st.uploaded[a.id]).length;
+    const att = st.storageErr ? `<span class="status-bad">${esc(st.storageErr)}</span>` : (fileProg || (up ? up + (up === 1 ? ' anexo na nuvem' : ' anexos na nuvem') : (n ? 'Nenhum enviado ainda' : 'Nenhum anexo')));
+    return `<section class="card"><h2>Sincronização</h2>
+      <div class="row"><span>Conta</span><span class="mic-st">${esc(st.email || 'conectada')}</span></div>
+      <div class="row"><span>Estado</span><span class="${status === 'erro' ? 'status-bad' : status === 'ok' ? 'status-ok' : ''}" style="font-weight:700">${esc(statusText())}</span></div>
+      <div class="row"><span>Anexos</span><span>${att}</span></div>
+      <div class="btns"><button class="btn primary sm" type="button" data-cmd="syncnow">Sincronizar agora</button>${st.storageErr ? '<button class="btn ghost sm" type="button" data-cmd="syncfiles">Tentar anexos de novo</button>' : ''}<button class="btn ghost sm" type="button" data-cmd="syncout">Sair</button></div>
+      <p class="muted-s">Os dados continuam salvos neste aparelho, e a sincronização acontece sozinha quando há internet.</p>
+    </section>`;
+  }
+  function cmd(c) {
+    if (c === 'syncin') authRun(() => ad.signInGoogle());
+    else if (c === 'syncmail') { mailForm = !mailForm; refreshUI(); }
+    else if (c === 'syncmailin' || c === 'syncmailup') {
+      const em = ($('#syEmail') || {}).value || '', pw = ($('#syPass') || {}).value || '';
+      if (!em || !pw) { toast('Digite o e-mail e a senha'); return; }
+      authRun(() => ad.signInEmail(em.trim(), pw, c === 'syncmailup'));
+    }
+    else if (c === 'syncnow') { if (!user) return; status = 'conectando'; refreshUI(); connect(); }
+    else if (c === 'syncfiles') { st.storageErr = ''; persist(); filesLoop(); refreshUI(); }
+    else if (c === 'syncout') {
+      if (!confirm('Sair da sincronização? Os dados continuam neste aparelho.')) return;
+      st.enabled = false; persist();
+      if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
+      Promise.resolve(ad && ad.signOut()).catch(() => {}); user = null; status = 'off'; refreshUI();
+    }
+  }
+  window.Sync = {
+    configured, schedule() { if (!user || !st.first) return; clearTimeout(timer); timer = setTimeout(push, 1500); },
+    start, cmd, cardHTML, fetchFile, removeFile, push, filesLoop,
+    enabled: () => !!(configured && st.enabled),
+    _st: () => st, _status: () => status
+  };
+  if (configured && st.enabled) start();
 })();
 </script>
 </body>
