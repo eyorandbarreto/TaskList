@@ -759,7 +759,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '1.6.1';
+const VERSION = '1.6.2';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -2122,11 +2122,11 @@ function setMicState(t, bad) { const el = $('#micState'); if (el) { el.textConte
 function testMic() {
   if (!SR) { setMicState('Não suportado neste navegador', true); toast('Este navegador não reconhece voz'); return; }
   try {
-    const r = new SR(); r.lang = 'pt-BR';
+    const r = new SR(); r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     r.onstart = () => { setMicState('Funcionando'); toast('Microfone funcionando'); setTimeout(() => { try { r.abort(); } catch (e) {} }, 900); };
-    r.onerror = ev => { if (ev.error === 'aborted') return; const bad = ev.error === 'not-allowed' || ev.error === 'service-not-allowed'; setMicState(bad ? 'Bloqueado' : 'Sem resposta', true); toast(bad ? 'Microfone bloqueado. Veja as instruções abaixo do botão.' : 'Não consegui ouvir. Tente de novo.'); };
+    r.onerror = ev => { if (ev.error === 'aborted') return; const bad = ev.error === 'not-allowed' || ev.error === 'service-not-allowed'; setMicState((bad ? 'Bloqueado' : 'Sem resposta') + ' (' + ev.error + ')', true); toast(bad ? 'Microfone bloqueado (' + ev.error + '). Veja as instruções abaixo do botão.' : 'Não consegui ouvir (' + ev.error + '). Tente de novo.'); };
     r.start();
-  } catch (e) { setMicState('Não foi possível iniciar', true); }
+  } catch (e) { setMicState('Não foi possível iniciar (' + (e && e.name || 'erro') + ')', true); }
 }
 function refreshMicState() {
   try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({name:'microphone'}).then(r => { if (r.state === 'granted') setMicState('Permitido'); else if (r.state === 'denied') setMicState('Bloqueado', true); }).catch(() => {}); } catch (e) {}
@@ -2713,7 +2713,7 @@ if (window.visualViewport) { visualViewport.addEventListener('resize', fitSheet)
 
 // Voz estilo WhatsApp: segure para falar, solte para salvar, deslize para o lado para cancelar.
 // Um toque curto liga o modo "toque para iniciar, toque para salvar" (plano B se o aparelho nao deixar iniciar ao segurar).
-const hold = {on:false, released:false, t0:0, x0:0, acc:'', text:'', err:'', cancel:false, slide:false, mode:'hold', ctx:null, timer:null};
+const hold = {on:false, released:false, up:false, retried:false, pending:false, t0:0, x0:0, acc:'', text:'', err:'', cancel:false, slide:false, mode:'hold', ctx:null, timer:null};
 const fabMicEl = $('#fabMic');
 function holdBar(txt, withCancel) { $('#holdBar').hidden = false; $('#hbTxt').textContent = txt; $('#hbCancel').hidden = !withCancel; }
 function holdListen() {
@@ -2727,17 +2727,25 @@ function holdListen() {
     r.onerror = ev => { if (ev.error && ev.error !== 'aborted' && ev.error !== 'no-speech') hold.err = ev.error; };
     r.onend = () => {
       if (rec === r) rec = null;
-      if (hold.on && !hold.released && !hold.err) { hold.acc = (hold.acc + ' ' + hold.text).trim(); holdListen(); return; }
+      if (hold.on && !hold.released) {
+        if (!hold.err) { hold.acc = (hold.acc + ' ' + hold.text).trim(); holdListen(); return; }
+        if (holdWaitRetry()) return;
+      }
       holdFinish();
     };
     r.start();
-  } catch (e) { hold.err = hold.err || 'start'; rec = null; holdFinish(); }
+  } catch (e) { hold.err = hold.err || 'start'; rec = null; if (hold.on && !hold.released && holdWaitRetry()) return; holdFinish(); }
+}
+// O iPhone so deixa o reconhecimento comecar a partir de um toque completo. Se recusar ao segurar, comeca ao soltar o dedo.
+function holdWaitRetry() {
+  if (hold.mode !== 'hold' || hold.up || hold.retried) return false;
+  hold.pending = true; holdBar('Solte o dedo e depois fale', false); return true;
 }
 function holdStart(e) {
   if (hold.on) { if (hold.mode === 'toggle') { e.preventDefault(); holdRelease(false); } return; }
   e.preventDefault();
   if (!SR) { toast('Este navegador não reconhece voz. Use o + e o microfone do teclado.'); return; }
-  Object.assign(hold, {on:true, released:false, t0:Date.now(), x0:e.clientX, acc:'', text:'', err:'', cancel:false, slide:false, mode:'hold', ctx:ui.sel && find(ui.sel) ? ui.sel : null});
+  Object.assign(hold, {on:true, released:false, up:false, retried:false, pending:false, t0:Date.now(), x0:e.clientX, acc:'', text:'', err:'', cancel:false, slide:false, mode:'hold', ctx:ui.sel && find(ui.sel) ? ui.sel : null});
   try { fabMicEl.setPointerCapture(e.pointerId); } catch (x) {}
   fabMicEl.classList.add('rec'); fabMicEl.classList.remove('cancel');
   holdBar('Ouvindo... solte para salvar, deslize para o lado para cancelar', false);
@@ -2750,6 +2758,12 @@ function holdMove(e) {
 }
 function holdUp(e) {
   if (!hold.on || hold.released) return;
+  hold.up = true;
+  if (hold.pending) {
+    hold.pending = false; hold.retried = true; hold.err = ''; hold.mode = 'toggle';
+    fabMicEl.classList.add('rec'); holdBar('Ouvindo... toque no microfone para salvar', true);
+    holdListen(); return;
+  }
   if (hold.mode === 'hold' && !hold.slide && Date.now() - hold.t0 < 350) {
     hold.mode = 'toggle'; holdBar('Ouvindo... toque no microfone para salvar', true); return;
   }
@@ -2770,9 +2784,9 @@ function holdFinish() {
   $('#holdBar').hidden = true; fabMicEl.classList.remove('rec', 'cancel');
   const txt = (hold.acc + ' ' + hold.text).trim();
   if (hold.cancel) { toast('Gravação cancelada'); return; }
-  if (hold.err === 'not-allowed' || hold.err === 'service-not-allowed') { toast('Microfone bloqueado. Libere em Ajustes > Microfone.', null, null, false); return; }
+  if (hold.err === 'not-allowed' || hold.err === 'service-not-allowed') { toast('Microfone bloqueado (' + hold.err + '). Veja Ajustes > Microfone.'); return; }
   if (hold.err === 'network') { toast('Sem internet para reconhecer a voz. Use o + e o microfone do teclado.'); return; }
-  if (!txt) { toast(hold.err ? 'Não consegui ouvir. Tente de novo.' : 'Não ouvi nada. Segure o botão enquanto fala.'); return; }
+  if (!txt) { toast(hold.err ? 'Não consegui ouvir (' + hold.err + '). Tente de novo.' : 'Não ouvi nada. Segure o botão enquanto fala.'); return; }
   saveByVoice(txt);
 }
 function saveByVoice(txt) {
