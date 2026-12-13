@@ -388,6 +388,9 @@ html[data-dark="1"] .as-box input{background:#0F1A24;border-color:#3A3F45}
 .swatches span{display:block;width:36px;height:36px;border-radius:50%;border:3px solid var(--white);box-shadow:0 0 0 1px #D5DADE}
 .swatches input:checked+span{box-shadow:0 0 0 3px var(--navy)}
 .swatches input:focus-visible+span{outline:2px solid var(--teal);outline-offset:3px}
+.wl-box{max-width:440px;max-height:calc(100dvh - 40px);overflow:auto}
+.wl-list{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:10px;font-size:calc(14px * var(--fs,1));line-height:1.45;color:var(--navy)}
+.wl-list b{font-weight:800}
 .m-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 
 /* Etiquetas */
@@ -833,6 +836,22 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
   </div>
 </div>
 
+<div class="modal" id="welcome" hidden role="dialog" aria-modal="true" aria-labelledby="wlTitle">
+  <div class="m-box wl-box">
+    <h2 id="wlTitle">Bem-vindo ao TaskList</h2>
+    <ul class="wl-list">
+      <li><b>Seus dados são só seus.</b> As tarefas ficam salvas neste aparelho e funcionam sem internet. Ninguém vê o que você escreve aqui.</li>
+      <li><b>Celular e computador iguais.</b> Em Ajustes > Sincronização, crie a sua conta com e-mail e senha. Use a sua própria conta e não compartilhe a senha. No iPhone instalado, o login com Google pode não funcionar.</li>
+      <li><b>Instale o app.</b> Em Ajustes > Instalar no aparelho. No iPhone: Compartilhar > Adicionar à Tela de Início.</li>
+      <li><b>Crie tarefas rápido.</b> Toque no + ou no microfone e fale, por exemplo: "Reunião amanhã às 9h".</li>
+    </ul>
+    <div class="m-actions">
+      <button class="btn ghost sm" type="button" id="wlClose">Começar</button>
+      <button class="btn primary sm" type="button" id="wlSync">Configurar sincronização</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="listModal" hidden role="dialog" aria-modal="true" aria-labelledby="lmTitle">
   <form class="m-box" id="listForm">
     <h2 id="lmTitle">Nova lista</h2>
@@ -872,7 +891,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.4.0';
+const VERSION = '2.5.1';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1057,7 +1076,8 @@ function load() {
 }
 let loadSkipped = 0, loadErr = '';
 let db = null;
-db = load() || seed();
+let firstRun = false;
+{ const d0 = load(); firstRun = !d0; db = d0 || seed(); }
 const darkMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 function applyLook() {
   const st = db.settings, h = document.documentElement;
@@ -2431,6 +2451,11 @@ function settingsHTML() {
       ${ui.deferredPrompt ? '<div class="btns"><button class="btn primary sm" type="button" data-cmd="install">Instalar app</button></div>' : ''}
     </section>
     <section class="card">
+      <h2>Primeiros passos</h2>
+      <p>Um resumo de como o TaskList guarda seus dados e como usar em mais de um aparelho.</p>
+      <div class="btns"><button class="btn ghost sm" type="button" data-cmd="welcome">Ver boas-vindas</button></div>
+    </section>
+    <section class="card">
       <h2>Lixeira</h2>
       <p>Tarefas excluídas ficam guardadas por 30 dias e podem ser restauradas.</p>
       <div class="btns"><button class="btn ghost sm" type="button" data-cmd="trashopen">Abrir lixeira (${(db.trash || []).length})</button></div>
@@ -2524,6 +2549,13 @@ function openListModal(id) {
   $('#listModal').hidden = false;
   setTimeout(() => $('#lmName').focus(), 30);
 }
+const WL_KEY = 'lista.bemvindo.v1';
+function openWelcome() { $('#welcome').hidden = false; }
+function closeWelcome() { $('#welcome').hidden = true; try { localStorage.setItem(WL_KEY, '1'); } catch (e) {} }
+$('#wlClose').addEventListener('click', closeWelcome);
+$('#wlSync').addEventListener('click', () => { closeWelcome(); setView('ajustes'); setTimeout(() => { const c = document.querySelector('#content .card'); const t = [...document.querySelectorAll('#content .card h2')].find(h => /Sincroniza/.test(h.textContent)); (t || c || document.body).scrollIntoView({block:'start'}); }, 80); });
+$('#welcome').addEventListener('click', e => { if (e.target.id === 'welcome') closeWelcome(); });
+try { if (firstRun && !localStorage.getItem(WL_KEY)) setTimeout(openWelcome, 400); } catch (e) {}
 function closeListModal() { $('#listModal').hidden = true; editingList = null; }
 $('#listForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -2651,6 +2683,7 @@ $('#content').addEventListener('click', e => {
     else if (c === 'clearfilters') { ui.tf = []; ui.seg = ''; ui.dfil = 'todas'; renderNav(); renderHeader(); renderContent(); }
     else if (c === 'testmic') testMic();
     else if (c === 'trashopen') setView('lixeira');
+    else if (c === 'welcome') openWelcome();
     else if (c === 'trashrestore') { const t = restoreTrash(b.dataset.tid); if (t) toast('Tarefa restaurada: ' + t.title); }
     else if (c === 'trashdel') { if (confirm('Excluir de vez? Não dá para desfazer.')) trashPurge([b.dataset.tid]); }
     else if (c === 'trashempty') { const n = (db.trash || []).length; if (n && confirm('Esvaziar a lixeira? As ' + n + ' tarefas serão apagadas de vez.')) trashPurge((db.trash || []).map(e => e.task.id)); }
