@@ -205,6 +205,70 @@ h1 .dot{width:12px;height:12px}
 .status-ok{color:var(--deep);font-weight:800}
 .status-bad{color:var(--late);font-weight:800}
 
+
+/* v2.1.0: quadro no computador, lixeira */
+.d-actions{display:none;gap:8px;align-items:center;margin-left:8px}
+.d-btn{width:44px;height:44px;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;background:#1E4847;color:#fff;box-shadow:0 1px 3px rgba(10,28,49,.2)}
+.d-btn.mic{background:#0A1C31}
+.d-btn:hover{filter:brightness(1.15)}
+.d-btn svg{width:22px;height:22px}
+.bboard{display:none}
+.tr-tools{display:flex;gap:8px;margin:8px 0 4px}
+.tr-row{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.tr-row:last-child{border-bottom:none}
+.tr-info{flex:1;min-width:0}
+.tr-info b{display:block;font-size:calc(15px * var(--fs,1));font-weight:700;overflow-wrap:anywhere}
+.tr-info small{display:block;margin-top:3px;font-size:calc(12px * var(--fs,1));color:var(--muted)}
+.tr-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (min-width:900px){
+  :root{--detail:clamp(390px,43vw,780px)}
+  #quickWrap{display:none!important}
+  .d-actions{display:flex}
+  body.view-bare .d-actions{display:none}
+  .addsheet{align-items:center;justify-content:center}
+  .as-box{max-width:520px;border-radius:18px;padding-bottom:16px}
+  body.is-board .main{max-width:none;justify-self:stretch;width:auto;background:#58B0BB;padding-bottom:30px}
+  html[data-dark="1"] body.is-board .main{background:#16303A}
+  body.is-board #progress{display:none}
+  body.is-board .top{justify-content:flex-start}
+  body.is-board .ttl{align-items:flex-start;text-align:left;flex:0 1 auto}
+  body.is-board h1{justify-content:flex-start}
+  body.is-board h1,body.is-board .date-label,body.is-board .date-label .linkbtn,body.is-board .tf-head .sec-lbl,body.is-board .fl-lb{color:#0A1C31}
+  body.is-board .date-label{opacity:.75}
+  body.is-board .top .arrow{background:rgba(255,255,255,.55)}
+  body.is-board .d-actions{margin-left:auto}
+  body.is-board .arrow[hidden]{display:none}
+  body.is-board .bboard{display:flex;gap:14px;align-items:flex-start;overflow-x:auto;padding:14px 2px 24px;margin-top:6px}
+  .bcol{flex:0 0 284px;width:284px;background:#E9EBEC;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:9px;max-height:calc(100vh - 230px);overflow-y:auto}
+  html[data-dark="1"] .bcol{background:#1F2A33}
+  .bcol.over{outline:2px dashed #0A1C31;background:#F5F8F8}
+  .bcol-h{display:flex;justify-content:space-between;align-items:center;font-size:calc(13px * var(--fs,1));font-weight:800;padding:2px 4px;color:#0A1C31;letter-spacing:.01em}
+  html[data-dark="1"] .bcol-h{color:#D6E0E6}
+  .bcol.late .bcol-h{color:var(--late)}
+  .bcol-n{font-weight:700;opacity:.7}
+  .bcard.task{display:flex;flex-direction:column;align-items:stretch;gap:7px;background:#fff;border:none;border-bottom:none;border-radius:10px;padding:11px 12px;box-shadow:0 1px 2px rgba(10,28,49,.14);cursor:grab}
+  html[data-dark="1"] .bcard.task{background:#2A3844}
+  .bcard.task.sel{background:#E7F7F5;box-shadow:0 0 0 2px #6BD9D0}
+  html[data-dark="1"] .bcard.task.sel{background:#1E4847}
+  .bcard.dragging{opacity:.45}
+  .bc-top{display:flex;gap:9px;align-items:flex-start}
+  .bc-ck{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #58B0BB;background:none;padding:0;margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff}
+  .bc-ck:hover{background:#CFE9EC}
+  .bcard.done .bc-ck{background:#5ECD7E;border-color:#5ECD7E}
+  .bc-ck svg{width:12px;height:12px;stroke-width:3.5}
+  .bc-body{flex:1;min-width:0;border:none;background:none;text-align:left;padding:0;font-size:calc(14px * var(--fs,1));font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+  .bcard.done .bc-body{text-decoration:line-through;color:var(--soft)}
+  .bc-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:calc(12px * var(--fs,1));color:var(--muted)}
+  .bc-meta .late{color:var(--late);font-weight:700}
+  .bc-meta .chip-l{background:#CFE248;color:#0A1C31;border-radius:8px;padding:0 7px;font-weight:700}
+  .bc-meta span{display:inline-flex;align-items:center;gap:3px}
+  .bc-meta svg{width:12px;height:12px}
+  .bcol-add{border:none;background:none;text-align:left;color:var(--muted);font-size:calc(13px * var(--fs,1));font-weight:600;padding:6px 4px;border-radius:8px}
+  .bcol-add:hover{background:rgba(10,28,49,.06)}
+  .bcol-empty{font-size:calc(12px * var(--fs,1));color:var(--soft);padding:8px 4px;text-align:center}
+}
+@media (max-width:899px){.d-actions{display:none!important}}
+
 /* Mobile only */
 .tabbar,.fabs{display:none}
 .scrim{position:fixed;inset:0;background:rgba(10,28,49,.45);z-index:35;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -651,6 +715,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
         <span class="pill" id="netPill" hidden></span>
       </div>
       <button class="arrow" id="nextBtn" type="button" aria-label="Próximo"><span data-icon="chR"></span></button>
+      <div class="d-actions"><button class="d-btn" type="button" id="deskAdd" aria-label="Nova tarefa" title="Nova tarefa (N)"><span data-icon="plus"></span></button><button class="d-btn mic" type="button" id="deskMic" aria-label="Nova tarefa por voz" title="Falar (M)"><span data-icon="mic"></span></button></div>
     </header>
     <div id="progress"></div>
     <div class="searchwrap" id="searchWrap">
@@ -767,7 +832,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -817,7 +882,7 @@ const I = {
   check:sv(P.check,18,3), mic:sv(P.mic), mic28:sv(P.mic,28), mic38:sv(P.mic,38), plus:sv(P.plus,22,2.2),
   x:sv(P.x), trash:sv(P.trash), repeat:sv(P.repeat,12), bell:sv(P.bell,12), list:sv(P.list,22), cal:sv(P.cal,22),
   sliders:sv(P.sliders,20), menu:sv(P.menu,22), chev:sv(P.chev,14,2.5), sub:sv(P.sub,12), cloudOff:sv(P.cloudOff,14),
-  search:sv(P.search,20), note:sv(P.note,12), checkSmall:sv(P.check,14,3), inbox:sv(P.inbox,18), done:sv(P.done,18), week:sv(P.week,18), today:sv(P.check,18,2.4),
+  search:sv(P.search,20), note:sv(P.note,12), checkSmall:sv(P.check,14,3), inbox:sv(P.inbox,18), trash:sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',18), done:sv(P.done,18), week:sv(P.week,18), today:sv(P.check,18,2.4),
   link:sv(P.link,12), clip:sv(P.clip,12), camera:sv(P.camera,16), image:sv(P.image,16), file:sv(P.file,16), fileBig:sv(P.file,56,1.5), tag:sv(P.tag,12), xs:sv(P.x,14,2.5), chL:sv(P.chL,20), chR:sv(P.chR,20), chev18:sv(P.chev,18,2.2)
 };
 document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = I[el.dataset.icon] || ''; });
@@ -928,6 +993,7 @@ function load() {
     d.lists = Array.isArray(d.lists) && d.lists.length ? d.lists : [{id:'pessoal', name:'Pessoal', color:'#CFE248'}];
     d.tasks = Array.isArray(d.tasks) ? d.tasks : [];
     if (!Array.isArray(d.tags)) d.tags = [];
+    { const lim = Date.now() - 30 * 864e5; d.trash = (Array.isArray(d.trash) ? d.trash : []).filter(x => x && x.task && x.task.id && (x.at || 0) > lim); }
     migrateTags(d);
     d.v = 2;
     const tagIds = new Set(d.tags.map(x => x.id));
@@ -1262,6 +1328,7 @@ const ui = {view:'todas', dfil:'todas', subSel:null, subOpen:null, sel:null, q:'
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isMobile = () => matchMedia('(max-width: 899px)').matches;
+const isBoard = () => !isMobile() && !ui.q && (ui.view === 'todas' || ui.view.startsWith('lista:'));
 
 /* ---------- Agrupamentos ---------- */
 // Subtarefas com data aparecem como linhas próprias em Hoje, Semana e nos filtros (herdam as etiquetas da tarefa)
@@ -1286,7 +1353,7 @@ function counts() {
 function groupsFor(view) {
   let gs = groupsBase(view);
   const segOn = ui.seg && !ui.q && view === 'todas';
-  const dOn = view === 'todas' && !ui.q && ui.dfil !== 'todas';
+  const dOn = view === 'todas' && !ui.q && ui.dfil !== 'todas' && !isBoard();
   if (!ui.tf.length && !segOn && !dOn) return gs;
   if (dOn) {
     const keep = {hoje:['late', 'today'], amanha:['tomorrow'], d7:['late', 'today', 'tomorrow', 'next'], sem:['nodate']}[ui.dfil] || [];
@@ -1356,7 +1423,8 @@ function renderNav() {
   const c = counts();
   const smart = [
     ['todas', 'Tarefas', I.inbox, c.all, c.late > 0],
-    ['concluidas', 'Concluídas', I.done, '', false]
+    ['concluidas', 'Concluídas', I.done, '', false],
+    ['lixeira', 'Lixeira', I.trash, (db.trash || []).length, false]
   ];
   $('#navSmart').innerHTML = smart.map(([v, n, ic, k, late]) =>
     `<button class="nav-btn ${ui.view === v && !ui.q ? 'active' : ''}" type="button" data-view="${v}">${ic}<span>${n}</span><span class="n ${late ? 'late' : ''}">${k || ''}</span></button>`).join('');
@@ -1391,6 +1459,7 @@ function renderHeader() {
   }
   else if (ui.view === 'listas') { kick = 'Organizar'; title = 'Listas'; }
   else if (ui.view === 'concluidas') { kick = 'Tarefas'; title = 'Concluídas'; }
+  else if (ui.view === 'lixeira') { kick = 'Tarefas'; title = 'Lixeira'; }
   else if (ui.view === 'ajustes') { kick = 'Lista'; title = 'Ajustes'; }
   const isList = !ui.q && ui.view.startsWith('lista:');
   if (isList) {
@@ -1406,8 +1475,10 @@ function renderHeader() {
   $('#prevBtn').setAttribute('aria-label', 'Lista anterior');
   $('#nextBtn').setAttribute('aria-label', 'Próxima lista');
   $('#progress').innerHTML = summaryHTML();
-  const bare = ui.view === 'ajustes' || ui.view === 'listas';
+  const bare = ui.view === 'ajustes' || ui.view === 'listas' || ui.view === 'lixeira';
   $('#quickWrap').hidden = bare; $('#searchWrap').hidden = bare && !ui.q;
+  document.body.classList.toggle('view-bare', bare && !ui.q);
+  document.body.classList.toggle("is-board", isBoard());
 }
 function stepView(dir) {
   if (ui.view === 'hoje') { ui.day += dir; renderHeader(); renderContent(); window.scrollTo(0, 0); return; }
@@ -1463,7 +1534,7 @@ function segHTML() {
   if (ui.q || ui.view !== 'todas') return '';
   if (ui.seg && !db.lists.find(l => l.id === ui.seg)) ui.seg = '';
   const D = [['todas', 'Todas'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['d7', '7 dias'], ['sem', 'Sem data']];
-  let h = `<div class="dfil" role="group" aria-label="Filtrar por data"><span class="fl-lb">Data</span>${D.map(([k, n]) => `<button type="button" class="dchip" data-dfil="${k}" aria-pressed="${ui.dfil === k}">${n}</button>`).join('')}</div>`;
+  let h = isBoard() ? '' : `<div class="dfil" role="group" aria-label="Filtrar por data"><span class="fl-lb">Data</span>${D.map(([k, n]) => `<button type="button" class="dchip" data-dfil="${k}" aria-pressed="${ui.dfil === k}">${n}</button>`).join('')}</div>`;
   if (db.lists.length >= 2) h += `<div class="dfil" role="group" aria-label="Filtrar por lista"><span class="fl-lb">Lista</span><button type="button" class="dchip" data-seg="" aria-pressed="${!ui.seg}">Todas</button>${db.lists.map(l => `<button type="button" class="dchip" data-seg="${l.id}" aria-pressed="${ui.seg === l.id}">${esc(l.name)}</button>`).join('')}</div>`;
   return h;
 }
@@ -1600,6 +1671,8 @@ function renderContent() {
   { const dd = document.getElementById('detail'); if (dd && c.contains(dd)) detailHome.appendChild(dd); }
   if (ui.view === 'ajustes' && !ui.q) { c.innerHTML = settingsHTML(); placeDetail(); refreshMicState(); return; }
   if (ui.view === 'listas' && !ui.q) { c.innerHTML = listasHTML(); placeDetail(); return; }
+  if (ui.view === 'lixeira' && !ui.q) { c.innerHTML = trashHTML(); placeDetail(); return; }
+  if (isBoard()) { renderBoard(c); return; }
   let html = bannerHTML() + segHTML() + tagbarHTML();
   if (ui.view.startsWith('lista:') && !ui.q) {
     html += '<div class="list-tools"><button class="btn ghost sm" type="button" data-cmd="newlist">+ Nova lista</button>' +
@@ -1627,6 +1700,89 @@ function renderContent() {
   if (ui.view === 'todas' && !ui.q) html += `<div class="ver">Lista v${VERSION}</div>`;
   c.innerHTML = html;
   placeDetail();
+}
+
+
+/* ---------- Quadro por prazo (computador) ---------- */
+const BCOLS = [['late', 'Atrasadas'], ['hoje', 'Hoje'], ['sem7', 'Próximos 7 dias'], ['later', 'Mais tarde'], ['nodate', 'Sem data']];
+function colOf(t, t0) {
+  if (!t.date) return 'nodate';
+  if (t.date < t0) return 'late';
+  if (t.date === t0) return 'hoje';
+  return t.date <= addDays(t0, 7) ? 'sem7' : 'later';
+}
+function colDate(col) {
+  const t0 = today();
+  return col === 'hoje' ? t0 : col === 'sem7' ? addDays(t0, 1) : col === 'later' ? addDays(t0, 8) : col === 'nodate' ? '' : null;
+}
+function cardHTML(t) {
+  const l = listById(t.listId), t0 = today();
+  const late = !t.done && t.date && t.date < t0;
+  const m = [];
+  if (t.date) m.push(`<span class="${late ? 'late' : ''}">${esc(dayLabel(t.date))}${t.time ? ' ' + esc(t.time) : ''}</span>`);
+  else if (t.time) m.push(`<span>${esc(t.time)}</span>`);
+  if (t.recur !== 'none') m.push(`<span>${esc((t.recur === 'monthly' && t.recurDay ? 'Todo dia ' + t.recurDay : RECUR_LABEL[t.recur]).toLowerCase())}</span>`);
+  if (t.subtasks.length) m.push(`<span>${I.sub}${t.subtasks.filter(x => x.done).length}/${t.subtasks.length}</span>`);
+  const na = subAtts(t).length, nl = subLinks(t).length;
+  if (na) m.push(`<span>${I.clip}${na}</span>`);
+  if (nl) m.push(`<span>${I.link}${nl}</span>`);
+  if (t.notes) m.push(`<span>${I.note}</span>`);
+  if (t.priority === 'alta' && !t.done) m.push('<span class="chip-l" style="background:#F9DEDA;color:#A1301F">Alta</span>');
+  if (!ui.view.startsWith('lista:') && db.lists.length > 1) m.push(`<span>${esc(l.name)}</span>`);
+  const tg = t.tags.map(pathLabel).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  tg.forEach(n => m.push(`<span class="chip-l">${esc(n)}</span>`));
+  return `<div class="task bcard ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}" draggable="true">
+    <div class="bc-top"><button class="bc-ck" type="button" data-act="toggle" aria-label="${t.done ? 'Reabrir' : 'Concluir'}: ${esc(t.title)}">${t.done ? I.check : ''}</button><button class="bc-body" type="button" data-act="open">${esc(t.title)}</button></div>
+    ${m.length ? `<div class="bc-meta">${m.join('')}</div>` : ''}</div>`;
+}
+function boardHTML() {
+  const t0 = today();
+  const tasks = [];
+  groupsFor(ui.view).forEach(g => { if (!/^done/.test(g.k)) tasks.push(...g.tasks); });
+  const by = {late:[], hoje:[], sem7:[], later:[], nodate:[]};
+  tasks.forEach(t => { if (!t.done) by[colOf(t, t0)].push(t); });
+  Object.keys(by).forEach(k => by[k].sort(cmpTasks));
+  return '<div class="bboard" id="board">' + BCOLS.filter(([k]) => k !== 'late' || by.late.length).map(([k, n]) =>
+    `<section class="bcol ${k === 'late' ? 'late' : ''}" data-col="${k}" aria-label="${n}"><div class="bcol-h"><span>${n}</span><span class="bcol-n">${by[k].length}</span></div>` +
+    (by[k].length ? by[k].map(cardHTML).join('') : (k === 'late' ? '' : '<div class="bcol-empty">Solte uma tarefa aqui</div>')) +
+    (k === 'late' ? '' : `<button class="bcol-add" type="button" data-cmd="coladd" data-col="${k}">+ Adicionar tarefa</button>`) + '</section>').join('') + '</div>';
+}
+function renderBoard(c) {
+  const sc = c.querySelector('#board'), left = sc ? sc.scrollLeft : 0;
+  let html = bannerHTML() + segHTML() + tagbarHTML();
+  if (ui.view.startsWith('lista:')) html += '<div class="list-tools"><button class="btn ghost sm" type="button" data-cmd="newlist">+ Nova lista</button><button class="btn ghost sm" type="button" data-cmd="cleardates">Limpar datas da lista</button></div>';
+  html += boardHTML();
+  c.innerHTML = html;
+  const nb = c.querySelector('#board'); if (nb) nb.scrollLeft = left;
+  placeDetail();
+}
+let dragId = null;
+document.addEventListener('dragstart', e => {
+  const c = e.target.closest && e.target.closest('.bcard'); if (!c) return;
+  dragId = c.dataset.id; c.classList.add('dragging');
+  try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (x) {}
+});
+document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.bcard.dragging,.bcol.over').forEach(n => n.classList.remove('dragging', 'over')); });
+document.addEventListener('dragover', e => {
+  const col = e.target.closest && e.target.closest('.bcol'); if (!col || !dragId || col.dataset.col === 'late') return;
+  e.preventDefault(); document.querySelectorAll('.bcol.over').forEach(n => { if (n !== col) n.classList.remove('over'); }); col.classList.add('over');
+});
+document.addEventListener('drop', e => {
+  const col = e.target.closest && e.target.closest('.bcol'); if (!col || !dragId) return;
+  e.preventDefault(); const id = dragId; dragId = null;
+  col.classList.remove('over');
+  moveToCol(id, col.dataset.col);
+});
+function moveToCol(id, col) {
+  const t = find(id); const nd = colDate(col);
+  if (!t || nd == null || colOf(t, today()) === col) return;
+  const snap = JSON.stringify(t);
+  t.date = nd;
+  if (!nd) { t.time = ''; t.recur = 'none'; t.recurDay = 0; t.reminderMin = -1; }
+  else if (t.recur === 'monthly') t.recurDay = parseYmd(nd).getDate();
+  t.snoozeUntil = 0;
+  touch(t); save(); render();
+  toast('Movida para "' + (BCOLS.find(x => x[0] === col) || ['', ''])[1] + '"' + (nd ? ' - ' + dayLabel(nd) : ''), 'Desfazer', () => { const o = JSON.parse(snap), x = find(o.id); if (x) { Object.assign(x, o); touch(x); save(); render(); } });
 }
 
 /* ---------- Detalhe ---------- */
@@ -1954,12 +2110,46 @@ function nextOccurrence(t) {
   while (n < t0 && guard++ < 2000) n = step(n);
   return n;
 }
+function trashAdd(t) {
+  db.trash = (db.trash || []).filter(x => x.task.id !== t.id);
+  db.trash.unshift({task:JSON.parse(JSON.stringify(t)), at:Date.now()});
+}
+function restoreTrash(id, idx) {
+  db.trash = db.trash || [];
+  const k = db.trash.findIndex(x => x.task.id === id); if (k < 0) return null;
+  const t = db.trash.splice(k, 1)[0].task;
+  if (!db.lists.find(l => l.id === t.listId)) t.listId = db.settings.defaultList && db.lists.find(l => l.id === db.settings.defaultList) ? db.settings.defaultList : db.lists[0].id;
+  t.tags = (t.tags || []).filter(id2 => db.tags.some(x => x.id === id2));
+  t.updatedAt = Date.now();
+  if (idx == null || idx > db.tasks.length) db.tasks.push(t); else db.tasks.splice(idx, 0, t);
+  save(); render();
+  return t;
+}
 function deleteTask(id) {
   const i = db.tasks.findIndex(t => t.id === id); if (i < 0) return;
   const [t] = db.tasks.splice(i, 1);
+  trashAdd(t);
   if (ui.sel === id) ui.sel = null;
   save(); render();
-  toast('Tarefa excluída', 'Desfazer', () => { db.tasks.splice(i, 0, t); save(); render(); });
+  toast('Tarefa movida para a lixeira', 'Desfazer', () => { restoreTrash(t.id, i); });
+}
+const trashLeft = e => Math.max(0, Math.ceil((e.at + 30 * 864e5 - Date.now()) / 864e5));
+function trashHTML() {
+  const L = db.trash || [];
+  if (!L.length) return '<div class="empty-state"><p><b>A lixeira está vazia</b></p><p>As tarefas excluídas ficam aqui por 30 dias, e você pode restaurar.</p></div>';
+  return `<p class="muted-s">As tarefas excluídas ficam aqui por 30 dias e depois são apagadas de vez.</p>
+    <div class="tr-tools"><button class="btn danger sm" type="button" data-cmd="trashempty">Esvaziar lixeira</button></div>
+    <section class="group"><div class="tasks">${L.map(e => {
+      const l = listById(e.task.listId), d = new Date(e.at);
+      return `<div class="tr-row" data-tid="${e.task.id}"><div class="tr-info"><b>${esc(e.task.title)}</b><small>${esc(l.name)} - excluída em ${pad(d.getDate())}/${pad(d.getMonth() + 1)} - apagada de vez em ${plural(trashLeft(e), 'dia', 'dias')}</small></div>
+        <div class="tr-btns"><button class="btn primary sm" type="button" data-cmd="trashrestore" data-tid="${e.task.id}">Restaurar</button><button class="btn ghost sm" type="button" data-cmd="trashdel" data-tid="${e.task.id}">Excluir de vez</button></div></div>`;
+    }).join('')}</div></section>`;
+}
+function trashPurge(ids) {
+  const set = new Set(ids);
+  db.trash = (db.trash || []).filter(e => !set.has(e.task.id));
+  save(); renderNav(); renderContent();
+  setTimeout(cleanupFiles, 500);
 }
 function snoozeTask(id, mins = 60) {
   const t = find(id); if (!t) return;
@@ -1976,7 +2166,7 @@ function snoozeSub(id, sid, mins = 60) {
 function setView(v) {
   if (v === 'hoje' || ui.view !== v) ui.day = 0;
   ui.view = v; ui.q = ''; syncSearch();
-  if (isMobile()) ui.sel = null;
+  if (isMobile() || v === 'lixeira') ui.sel = null;
   closeSide(); render(); window.scrollTo(0, 0);
 }
 
@@ -2199,14 +2389,15 @@ function settingsHTML() {
       ${ui.deferredPrompt ? '<div class="btns"><button class="btn primary sm" type="button" data-cmd="install">Instalar app</button></div>' : ''}
     </section>
     <section class="card">
+      <h2>Lixeira</h2>
+      <p>Tarefas excluídas ficam guardadas por 30 dias e podem ser restauradas.</p>
+      <div class="btns"><button class="btn ghost sm" type="button" data-cmd="trashopen">Abrir lixeira (${(db.trash || []).length})</button></div>
+    </section>
+    <section class="card">
       <h2>Backup</h2>
       <p>Os dados e anexos ficam salvos neste aparelho e funcionam sem internet. Exporte um backup para guardar ou levar para outro aparelho. O backup com anexos pode ficar grande. "Compartilhar backup" abre o menu do aparelho, onde você escolhe Salvar em Arquivos, e-mail ou WhatsApp.</p>
       <p class="bk-last">${db.settings.lastBackup ? 'Último backup: ' + new Date(db.settings.lastBackup).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'Nenhum backup feito ainda.'}</p>
       <div class="btns"><button class="btn primary sm" type="button" data-cmd="share">Compartilhar backup</button><button class="btn ghost sm" type="button" data-cmd="export">Exportar backup</button><button class="btn ghost sm" type="button" data-cmd="exportall">Exportar com anexos</button><button class="btn ghost sm" type="button" data-cmd="import">Importar backup</button></div>
-    </section>
-    <section class="card">
-      <h2>Sincronização</h2>
-      <p>Em breve: celular e computador com a mesma lista, via Firebase, mantendo o funcionamento offline.</p>
     </section>
     <section class="card">
       <h2>Sobre</h2>
@@ -2417,6 +2608,11 @@ $('#content').addEventListener('click', e => {
     }
     else if (c === 'clearfilters') { ui.tf = []; ui.seg = ''; ui.dfil = 'todas'; renderNav(); renderHeader(); renderContent(); }
     else if (c === 'testmic') testMic();
+    else if (c === 'trashopen') setView('lixeira');
+    else if (c === 'trashrestore') { const t = restoreTrash(b.dataset.tid); if (t) toast('Tarefa restaurada: ' + t.title); }
+    else if (c === 'trashdel') { if (confirm('Excluir de vez? Não dá para desfazer.')) trashPurge([b.dataset.tid]); }
+    else if (c === 'trashempty') { const n = (db.trash || []).length; if (n && confirm('Esvaziar a lixeira? As ' + n + ' tarefas serão apagadas de vez.')) trashPurge((db.trash || []).map(e => e.task.id)); }
+    else if (c === 'coladd') { addDefaultDate = colDate(b.dataset.col); openAddSheet(true); }
     else if (c.indexOf('sync') === 0) { if (window.Sync) Sync.cmd(c); }
     else if (c === 'share') exportBackup(false, true);
     else if (c === 'export') exportBackup(false);
@@ -2680,16 +2876,18 @@ function fitSheet() {
   const vv = window.visualViewport; if (!vv) return;
   $('#addSheet').style.paddingBottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px';
 }
-function openAddSheet() {
-  const t = openTask(); addCtx = t ? t.id : null;
+let addDefaultDate = null;
+function openAddSheet(forceTask) {
+  const t = (forceTask === true || !isMobile()) ? null : openTask(); addCtx = t ? t.id : null;
+  if (forceTask !== true) addDefaultDate = null;
   $('#asLbl').textContent = t ? 'Nova subtarefa em "' + (t.title.length > 28 ? t.title.slice(0, 28) + '...' : t.title) + '"' : 'Nova tarefa';
   $('#asInput').placeholder = t ? 'Nome da subtarefa' : 'Ex.: Protocolar licença sexta 10h #ESSE';
   $('#asInput').value = ''; $('#asChips').innerHTML = '';
   $('#addSheet').hidden = false; fitSheet();
   $('#asInput').focus();
 }
-function closeAddSheet() { $('#addSheet').hidden = true; $('#asInput').blur(); addCtx = null; }
-function focusQuick() { if (isMobile()) openAddSheet(); else $('#quickInput').focus(); }
+function closeAddSheet() { $('#addSheet').hidden = true; $('#asInput').blur(); addCtx = null; addDefaultDate = null; }
+function focusQuick() { openAddSheet(true); }
 function addSubTo(t, text) {
   const nx = newSub(text); t.subtasks.push(nx); touch(t); save();
   renderContent(); renderDetail(true);
@@ -2701,7 +2899,9 @@ function undoSub(tid, sid) {
   t.subtasks.splice(i, 1); touch(t); save(); renderContent(); renderDetail(true);
 }
 function createdToast(t) { toast('Criada: ' + t.title + (t.date ? ' - ' + dayLabel(t.date) : '') + (t.time ? ' ' + t.time : ''), 'Desfazer', () => { const i = db.tasks.findIndex(x => x.id === t.id); if (i >= 0) { db.tasks.splice(i, 1); if (ui.sel === t.id) ui.sel = null; save(); render(); } }); }
-$('#fabAdd').addEventListener('click', openAddSheet);
+$('#fabAdd').addEventListener('click', () => openAddSheet());
+$('#deskAdd').addEventListener('click', () => openAddSheet(true));
+$('#deskMic').addEventListener('click', () => openVoice(true));
 $('#asCancel').addEventListener('click', closeAddSheet);
 $('#addSheet').addEventListener('click', e => { if (e.target.id === 'addSheet') closeAddSheet(); });
 $('#asInput').addEventListener('input', e => {
@@ -2720,6 +2920,7 @@ $('#addForm').addEventListener('submit', e => {
   }
   const nt = addFromText(v);
   if (!nt) { toast('Escreva o nome da tarefa'); return; }
+  if (addDefaultDate && !nt.date) { nt.date = addDefaultDate; touch(nt); save(); }
   closeAddSheet(); render(); createdToast(nt);
 });
 if (window.visualViewport) { visualViewport.addEventListener('resize', fitSheet); visualViewport.addEventListener('scroll', fitSheet); }
@@ -3030,6 +3231,7 @@ async function cleanupFiles() {
   try {
     const used = new Set();
     db.tasks.forEach(t => subAtts(t).forEach(a => used.add(a.id)));
+    (db.trash || []).forEach(e => subAtts(e.task).forEach(a => used.add(a.id)));
     const keys = await idb.keys();
     for (const k of keys) if (!used.has(k)) { await idb.del(k); if (window.Sync) Sync.removeFile(k); }
   } catch (e) {}
@@ -3190,14 +3392,27 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   function applyTask(r) {
     const id = r.id; if (!id) return false;
     const local = db.tasks.find(t => t.id === id), sh = st.shadow[id];
+    db.trash = db.trash || [];
     if (r.deleted) {
-      if (local && (local.updatedAt || 0) <= (r.updatedAt || 0)) { db.tasks = db.tasks.filter(t => t !== local); st.shadow[id] = {d:1, u:r.updatedAt || 0}; return true; }
-      if (!local) { st.shadow[id] = {d:1, u:r.updatedAt || 0}; }
+      const ru = r.updatedAt || 0, newer = !sh || ru > sh.u, inTr = db.trash.findIndex(x => x.task.id === id);
+      const putTrash = () => { const tt = fromDoc(r.trash); db.trash = db.trash.filter(x => x.task.id !== id); db.trash.unshift({task:tt, at:r.trashedAt || ru}); };
+      if (local && (local.updatedAt || 0) <= ru) {
+        db.tasks = db.tasks.filter(t => t !== local);
+        if (r.trash) putTrash();
+        st.shadow[id] = {d:1, u:ru, tr:r.trash ? 1 : 0}; return true;
+      }
+      if (!local) {
+        let ch = false;
+        if (r.trash && newer && inTr < 0 && Date.now() - (r.trashedAt || ru) < 30 * 864e5) { putTrash(); ch = true; }
+        else if (!r.trash && newer && inTr >= 0) { db.trash.splice(inTr, 1); ch = true; }
+        st.shadow[id] = {d:1, u:Math.max(ru, sh ? sh.u : 0), tr:r.trash ? 1 : 0}; return ch;
+      }
       return false;
     }
     const t = fromDoc(r);
     if (!local) {
       if (sh && (!sh.d || sh.u >= (r.updatedAt || 0))) return false; // apagada neste aparelho
+      db.trash = db.trash.filter(x => x.task.id !== id);
       db.tasks.push(t); st.shadow[id] = {h:hashTask(t), u:t.updatedAt || 0}; return true;
     }
     if ((r.updatedAt || 0) > (local.updatedAt || 0)) {
@@ -3243,7 +3458,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const hasCloud = cloudLive.length > 0 || !!all.meta, hasLocal = db.tasks.length > 0;
     let mode = 'merge';
     if (!hasCloud) mode = 'local'; else if (!hasLocal) mode = 'cloud'; else mode = await askMode(cloudLive.length, db.tasks.length);
-    if (mode === 'cloud') { db.tasks = []; st.shadow = {}; st.meta = {h:'', u:0}; }
+    if (mode === 'cloud') { db.tasks = []; db.trash = []; st.shadow = {}; st.meta = {h:'', u:0}; }
     if (mode === 'local') {
       const ids = new Set(db.tasks.map(t => t.id));
       all.tasks.forEach(d => { if (!d.deleted && !ids.has(d.id)) st.shadow[d.id] = {h:'x', u:d.updatedAt || 0}; }); // vira exclusão na nuvem
@@ -3260,7 +3475,9 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const ch = [], del = [], ids = new Set();
     for (const t of db.tasks) { ids.add(t.id); const sh = st.shadow[t.id]; if (!sh || sh.d || sh.h !== hashTask(t)) ch.push(t); }
     for (const id in st.shadow) if (!ids.has(id) && !st.shadow[id].d) del.push(id);
-    return {ch, del};
+    const tr = new Set((db.trash || []).map(x => x.task.id)), purge = [];
+    for (const id in st.shadow) { const x = st.shadow[id]; if (x.d && x.tr && !ids.has(id) && !tr.has(id)) purge.push(id); }
+    return {ch, del, purge};
   }
   async function push() {
     if (!ad || !user || !st.first) return;
@@ -3269,8 +3486,8 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     try {
       do {
         again = false;
-        const {ch, del} = localChanges(), mh = hashMeta(), metaCh = mh !== st.meta.h;
-        if (!ch.length && !del.length && !metaCh) break;
+        const {ch, del, purge} = localChanges(), mh = hashMeta(), metaCh = mh !== st.meta.h;
+        if (!ch.length && !del.length && !purge.length && !metaCh) break;
         const now = Date.now(), docs = [], newShadow = {};
         ch.forEach(t => {
           const sh = st.shadow[t.id];
@@ -3278,7 +3495,12 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
           if (!t.updatedAt) t.updatedAt = now;
           newShadow[t.id] = {h:hashTask(t), u:t.updatedAt}; docs.push(taskDoc(t));
         });
-        del.forEach(id => { newShadow[id] = {d:1, u:now}; docs.push({id, deleted:true, updatedAt:now}); });
+        del.forEach(id => {
+          const e = (db.trash || []).find(x => x.task.id === id), d = {id, deleted:true, updatedAt:now};
+          if (e) { d.trash = taskDoc(e.task); d.trashedAt = e.at; }
+          newShadow[id] = {d:1, u:now, tr:e ? 1 : 0}; docs.push(d);
+        });
+        purge.forEach(id => { const sh = st.shadow[id]; const u = Math.max(now, (sh.u || 0) + 1); newShadow[id] = {d:1, u, tr:0}; docs.push({id, deleted:true, updatedAt:u}); });
         let metaDoc = null;
         if (metaCh) { metaDoc = Object.assign(metaView(), {updatedAt:now}); }
         status = 'enviando'; refreshUI();
