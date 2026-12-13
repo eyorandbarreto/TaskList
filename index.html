@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Lista - Tarefas</title>
+<title>TaskList - Tarefas</title>
 <meta name="theme-color" content="#0A1C31">
 <meta name="description" content="Lista de tarefas offline com comando de voz e lembretes.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Lista">
+<meta name="apple-mobile-web-app-title" content="TaskList">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -251,6 +251,7 @@ h1 .dot{width:12px;height:12px}
   .bcard.task.sel{background:#E7F7F5;box-shadow:0 0 0 2px #6BD9D0}
   html[data-dark="1"] .bcard.task.sel{background:#1E4847}
   .bcard.dragging{opacity:.45}
+  .bc-par{font-size:calc(11.5px * var(--fs,1));font-weight:600;color:var(--muted);margin:0 0 5px 2px;line-height:1.3;overflow-wrap:anywhere}
   .bc-top{display:flex;gap:9px;align-items:flex-start}
   .bc-ck{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #58B0BB;background:none;padding:0;margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff}
   .bc-ck:hover{background:#CFE9EC}
@@ -268,6 +269,23 @@ h1 .dot{width:12px;height:12px}
   .bcol-empty{font-size:calc(12px * var(--fs,1));color:var(--soft);padding:8px 4px;text-align:center}
 }
 @media (max-width:899px){.d-actions{display:none!important}}
+
+
+/* v2.2.0: menu lateral recolhivel */
+.side-tg{display:none;margin-left:auto;width:30px;height:30px;border:none;border-radius:8px;background:rgba(255,255,255,.08);color:#D6E0E6;align-items:center;justify-content:center;padding:0}
+.side-tg:hover{background:rgba(255,255,255,.16)}
+@media (min-width:900px){
+  .side-tg{display:flex}
+  .app{transition:grid-template-columns .2s}
+  body.side-min{--side:72px}
+  body.side-min .side{padding:calc(22px + var(--st)) 10px 18px;align-items:stretch;overflow-x:hidden}
+  body.side-min .brand{flex-direction:column;gap:10px;padding:0;align-items:center}
+  body.side-min .side-tg{margin:0}
+  body.side-min .brand-name,body.side-min .side>label,body.side-min #tagSec,body.side-min .side-label,body.side-min .side-add,body.side-min .side-foot{display:none}
+  body.side-min .nav-btn{font-size:0;justify-content:center;padding:11px 0}
+  body.side-min .nav-btn .n{display:none}
+  body.side-min .nav-btn .dot{width:13px;height:13px}
+}
 
 /* Mobile only */
 .tabbar,.fabs{display:none}
@@ -488,6 +506,8 @@ html[data-fs="xl"]{--fs:1.3}
 .task.done .t-top{color:var(--soft)}
 .t-title{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .t-main .t-sub{font-size:12px;color:var(--muted);margin-top:3px;display:block}
+.t-main .t-par{margin:2px 0 1px;font-weight:600}
+.t-arrow{color:var(--soft);font-weight:700}
 /* Detalhe: Configurações recolhível */
 .cfg{background:var(--bg);border-radius:16px;padding:4px 14px 12px}
 .cfg-h{width:100%;display:flex;align-items:center;gap:10px;border:none;background:none;min-height:46px;padding:0;text-align:left;font-size:14px;font-weight:800}
@@ -589,6 +609,9 @@ html[data-dark="1"] .tile.vid{background-color:#3A3F45}
 .att-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .att-it{min-width:0;display:flex;flex-direction:column;gap:5px}
 .att-grid .tile{width:100%;height:auto;aspect-ratio:1;border-radius:12px;font-size:15px}
+.att-w{position:relative}
+.att-x{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:2px solid var(--white,#fff);background:var(--navy,#0A1C31);color:#fff;font-size:15px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.att-x:hover{background:#A1301F}
 .att-nm{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-dark="1"] .sc-open,html[data-dark="1"] .lnk-go b{color:var(--navy)}
 
@@ -690,7 +713,8 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
   <aside class="side" id="side" aria-label="Navegação">
     <div class="brand">
       <span class="brand-mark"><span data-icon="check"></span></span>
-      <span class="brand-name">Lista</span>
+      <span class="brand-name">TaskList</span>
+      <button class="side-tg" id="sideTg" type="button" aria-label="Recolher menu" title="Recolher menu"></button>
     </div>
     <label><span class="sr">Buscar tarefas</span><input class="search" id="search" type="search" placeholder="Buscar tarefas" autocomplete="off"></label>
     <nav class="nav" id="navSmart"></nav>
@@ -827,12 +851,12 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
 <script>
 'use strict';
 /* =====================================================================
-   Lista - To Do List offline com voz e lembretes
+   TaskList - To Do List offline com voz e lembretes
    Versão 1.5.0 - 12/12/2026
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.1.0';
+const VERSION = '2.3.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1427,10 +1451,10 @@ function renderNav() {
     ['lixeira', 'Lixeira', I.trash, (db.trash || []).length, false]
   ];
   $('#navSmart').innerHTML = smart.map(([v, n, ic, k, late]) =>
-    `<button class="nav-btn ${ui.view === v && !ui.q ? 'active' : ''}" type="button" data-view="${v}">${ic}<span>${n}</span><span class="n ${late ? 'late' : ''}">${k || ''}</span></button>`).join('');
+    `<button class="nav-btn ${ui.view === v && !ui.q ? 'active' : ''}" type="button" data-view="${v}" title="${n}">${ic}<span>${n}</span><span class="n ${late ? 'late' : ''}">${k || ''}</span></button>`).join('');
   $('#navLists').innerHTML = db.lists.map(l => {
     const n = db.tasks.filter(t => !t.done && t.listId === l.id).length;
-    return `<button class="nav-btn ${ui.view === 'lista:' + l.id && !ui.q ? 'active' : ''}" type="button" data-view="lista:${l.id}"><i class="dot" style="background:${l.color}"></i><span>${esc(l.name)}</span><span class="n">${n || ''}</span></button>`;
+    return `<button class="nav-btn ${ui.view === 'lista:' + l.id && !ui.q ? 'active' : ''}" type="button" data-view="lista:${l.id}" title="${esc(l.name)}"><i class="dot" style="background:${l.color}"></i><span>${esc(l.name)}</span><span class="n">${n || ''}</span></button>`;
   }).join('');
   const tcount = nameCounts(db.tasks);
   const names = [...new Set(db.tags.map(x => fold(x.name)).concat(ui.tf))].sort((a, b) => dispName(a).localeCompare(dispName(b), 'pt-BR'));
@@ -1460,7 +1484,7 @@ function renderHeader() {
   else if (ui.view === 'listas') { kick = 'Organizar'; title = 'Listas'; }
   else if (ui.view === 'concluidas') { kick = 'Tarefas'; title = 'Concluídas'; }
   else if (ui.view === 'lixeira') { kick = 'Tarefas'; title = 'Lixeira'; }
-  else if (ui.view === 'ajustes') { kick = 'Lista'; title = 'Ajustes'; }
+  else if (ui.view === 'ajustes') { kick = 'TaskList'; title = 'Ajustes'; }
   const isList = !ui.q && ui.view.startsWith('lista:');
   if (isList) {
     const l = listById(ui.view.slice(6));
@@ -1541,7 +1565,7 @@ function segHTML() {
 function listasHTML() {
   const rows = db.lists.map(l => {
     const n = db.tasks.filter(t => !t.done && t.listId === l.id).length;
-    return `<div class="lcard"><button class="lc-main" type="button" data-view="lista:${l.id}"><i class="dot" style="background:${l.color};width:12px;height:12px"></i><span class="lc-t"><b>${esc(l.name)}</b><small>${n ? plural(n, 'tarefa', 'tarefas') + ' em aberto' : 'Nenhuma tarefa em aberto'}</small></span></button><button class="linkbtn" type="button" data-editlist="${l.id}">Editar</button></div>`;
+    return `<div class="lcard"><button class="lc-main" type="button" data-view="lista:${l.id}" title="${esc(l.name)}"><i class="dot" style="background:${l.color};width:12px;height:12px"></i><span class="lc-t"><b>${esc(l.name)}</b><small>${n ? plural(n, 'tarefa', 'tarefas') + ' em aberto' : 'Nenhuma tarefa em aberto'}</small></span></button><button class="linkbtn" type="button" data-editlist="${l.id}">Editar</button></div>`;
   }).join('');
   return `<section class="lcards">${rows}<div class="list-tools"><button class="btn ghost sm" type="button" data-cmd="newlist">+ Nova lista</button></div><p class="muted-s">Toque em uma lista para ver as tarefas, as etiquetas e a árvore dela.</p></section>`;
 }
@@ -1586,7 +1610,7 @@ function rowHTML(t, showDate) {
   const sidA = t.isSub ? ` data-sid="${t.sid}"` : '';
   return `<div class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"${sidA}>
     <button class="badge" type="button" data-act="toggle" style="--bb:${bb};--bf:${bf}" aria-label="${t.done ? 'Reabrir' : 'Concluir'}: ${esc(t.title)}">${t.done ? I.check : esc(initials(l.name))}</button>
-    <button class="t-body" type="button" data-act="open"><span class="t-main">${top.length ? `<span class="t-top">${top.join('<span>·</span>')}</span>` : ''}<span class="t-title">${esc(t.title)}</span>${t.isSub ? `<span class="t-sub">Subtarefa de ${esc(t.parent.title)}</span>` : ''}${meta.length ? `<span class="t-meta">${meta.join('')}</span>` : ''}</span>${st ? `<span class="t-right">${st}</span>` : ''}</button>
+    <button class="t-body" type="button" data-act="open"><span class="t-main">${top.length ? `<span class="t-top">${top.join('<span>·</span>')}</span>` : ''}${t.isSub ? `<span class="t-sub t-par">${esc(t.parent.title)}</span>` : ''}<span class="t-title">${t.isSub ? '<span class="t-arrow">&#8627;</span> ' : ''}${esc(t.title)}</span>${meta.length ? `<span class="t-meta">${meta.join('')}</span>` : ''}</span>${st ? `<span class="t-right">${st}</span>` : ''}</button>
   </div>`;
 }
 
@@ -1597,7 +1621,7 @@ function bannerHTML() {
     return `<div class="banner"><p><b>Instale no iPhone</b> para usar offline e receber avisos: toque em Compartilhar e depois em "Adicionar à Tela de Início".</p><button class="x" type="button" data-banner="install">Agora não</button></div>`;
   }
   if (ui.deferredPrompt && !s.hideInstallTip) {
-    return `<div class="banner"><p><b>Instale o Lista</b> neste aparelho para abrir como app e usar offline.</p><button class="btn primary" type="button" data-banner="doinstall">Instalar</button><button class="x" type="button" data-banner="install">Agora não</button></div>`;
+    return `<div class="banner"><p><b>Instale o TaskList</b> neste aparelho para abrir como app e usar offline.</p><button class="btn primary" type="button" data-banner="doinstall">Instalar</button><button class="x" type="button" data-banner="install">Agora não</button></div>`;
   }
   if ('Notification' in window && Notification.permission === 'default' && s.notify && !s.hideNotifTip) {
     return `<div class="banner"><p><b>Ative as notificações</b> para receber os lembretes das tarefas e o resumo do dia.</p><button class="btn primary" type="button" data-banner="notif">Ativar</button><button class="x" type="button" data-banner="notifx">Agora não</button></div>`;
@@ -1697,7 +1721,7 @@ function renderContent() {
     const filt = ui.tf.length || (ui.view === 'todas' && (ui.seg || ui.dfil !== 'todas'));
     html += filt ? `<div class="empty-state"><p><b>Nenhuma tarefa neste filtro</b></p><p>Você tem ${plural(counts().all, 'tarefa', 'tarefas')} em aberto no total.</p><button class="btn primary sm" type="button" data-cmd="clearfilters">Limpar filtros</button></div>` : '<div class="empty-state">Nenhuma tarefa por aqui.</div>';
   }
-  if (ui.view === 'todas' && !ui.q) html += `<div class="ver">Lista v${VERSION}</div>`;
+  if (ui.view === 'todas' && !ui.q) html += `<div class="ver">TaskList v${VERSION}</div>`;
   c.innerHTML = html;
   placeDetail();
 }
@@ -1731,8 +1755,10 @@ function cardHTML(t) {
   if (!ui.view.startsWith('lista:') && db.lists.length > 1) m.push(`<span>${esc(l.name)}</span>`);
   const tg = t.tags.map(pathLabel).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   tg.forEach(n => m.push(`<span class="chip-l">${esc(n)}</span>`));
-  return `<div class="task bcard ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}" draggable="true">
-    <div class="bc-top"><button class="bc-ck" type="button" data-act="toggle" aria-label="${t.done ? 'Reabrir' : 'Concluir'}: ${esc(t.title)}">${t.done ? I.check : ''}</button><button class="bc-body" type="button" data-act="open">${esc(t.title)}</button></div>
+  const sidB = t.isSub ? ` data-sid="${t.sid}"` : '';
+  const par = t.isSub ? `<div class="bc-par">${esc(t.parent.title)}</div>` : '';
+  return `<div class="task bcard ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"${sidB} draggable="true">
+    ${par}<div class="bc-top"><button class="bc-ck" type="button" data-act="toggle" aria-label="${t.done ? 'Reabrir' : 'Concluir'}: ${esc(t.title)}">${t.done ? I.check : ''}</button><button class="bc-body" type="button" data-act="open">${t.isSub ? '<span class="t-arrow">&#8627;</span> ' : ''}${esc(t.title)}</button></div>
     ${m.length ? `<div class="bc-meta">${m.join('')}</div>` : ''}</div>`;
 }
 function boardHTML() {
@@ -1967,7 +1993,7 @@ function openTEdit(f) {
 }
 function subOpenHTML(t, x, i) {
   const cover = (x.attachments || []).find(a => a.kind === 'image' && a.thumb);
-  const atts = (x.attachments || []).map(a => `<div class="att-it">${tileHTML(a)}<span class="att-nm">${esc(a.name)}</span></div>`).join('');
+  const atts = (x.attachments || []).map(a => `<div class="att-it"><div class="att-w">${tileHTML(a)}<button type="button" class="att-x" data-attdel="${a.id}" aria-label="Excluir anexo ${esc(a.name)}" title="Excluir anexo">&#215;</button></div><span class="att-nm">${esc(a.name)}</span></div>`).join('');
   const lnks = (x.links || []).map(l => `<div class="lnk-row"><button type="button" class="lnk-go" data-lnk="${l.id}">${sv(P.link, 16, 2)}<span><b>${esc(l.host || l.url)}</b><i>${esc(l.url)}</i></span></button><button type="button" class="icon-btn" data-lnkdel="${l.id}" aria-label="Remover link">${I.trash}</button></div>`).join('');
   return `<div class="sub-card open ${x.done ? 'done' : ''}" data-sid="${x.id}">
     ${cover ? `<button type="button" class="sc-hero" data-attopen="${cover.id}" style="background-image:url(${cover.thumb})" aria-label="Abrir foto ${esc(cover.name)}"></button>` : ''}
@@ -1979,7 +2005,7 @@ function subOpenHTML(t, x, i) {
       </div>
       ${fldHTML(x, i, 'date', false)}${fldHTML(x, i, 'time', false)}${fldHTML(x, i, 'reminderMin', false)}${fldHTML(x, i, 'notes', false)}
       ${lnks ? `<div class="so-sec"><div class="so-st">Links</div><div class="lnk-list">${lnks}</div></div>` : ''}
-      ${atts ? `<div class="so-sec"><div class="so-st">Anexos</div><div class="att-grid">${atts}</div><div class="so-hint">Segure um anexo para excluir</div></div>` : ''}
+      ${atts ? `<div class="so-sec"><div class="so-st">Anexos</div><div class="att-grid">${atts}</div><div class="so-hint">Toque no x para excluir um anexo</div></div>` : ''}
       <button class="so-del" type="button" data-s="del" data-i="${i}">Excluir subtarefa</button>
     </div>
   </div>`;
@@ -2177,7 +2203,7 @@ async function requestNotif() {
     return;
   }
   const r = await Notification.requestPermission();
-  if (r === 'granted') { db.settings.notify = true; save(); toast('Notificações ativadas'); notify('Lista', 'Pronto! Você vai receber os lembretes por aqui.'); }
+  if (r === 'granted') { db.settings.notify = true; save(); toast('Notificações ativadas'); notify('TaskList', 'Pronto! Você vai receber os lembretes por aqui.'); }
   else if (r === 'denied') toast('Notificações bloqueadas. Libere nas configurações do navegador.');
   render();
 }
@@ -2342,7 +2368,7 @@ function settingsHTML() {
     : perm === 'granted' ? '<span class="status-ok">Permitidas</span>'
     : perm === 'denied' ? '<span class="status-bad">Bloqueadas no navegador</span>' : '<span>Ainda não permitidas</span>';
   const listRows = db.lists.map(l => `<div class="row"><span style="display:flex;align-items:center;gap:10px"><i class="dot" style="background:${l.color}"></i>${esc(l.name)}</span><span style="display:flex;align-items:center;gap:10px"><span style="color:var(--muted);font-weight:600">${plural(db.tasks.filter(t => !t.done && t.listId === l.id).length, 'aberta', 'abertas')}</span><button class="btn ghost sm" type="button" data-editlist="${l.id}">Editar</button></span></div>`).join('');
-  const installTxt = isStandalone() ? 'O Lista já está instalado neste aparelho.'
+  const installTxt = isStandalone() ? 'O TaskList já está instalado neste aparelho.'
     : isIOS ? 'No iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Necessário para receber notificações.'
     : 'No Chrome ou Edge: use o botão abaixo ou o ícone de instalar na barra de endereço.';
   return `<div class="cards">
@@ -2401,7 +2427,7 @@ function settingsHTML() {
     </section>
     <section class="card">
       <h2>Sobre</h2>
-      <p style="margin:0">Lista versão ${VERSION} - ${db.tasks.length} tarefas salvas - ${db.tasks.reduce((n, t) => n + subAtts(t).length, 0)} anexos.</p>
+      <p style="margin:0">TaskList versão ${VERSION} - ${db.tasks.length} tarefas salvas - ${db.tasks.reduce((n, t) => n + subAtts(t).length, 0)} anexos.</p>
     </section>
   </div>`;
 }
@@ -2415,13 +2441,13 @@ async function exportBackup(withFiles, share) {
     }
   }
   const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
-  const name = 'lista-backup-' + (withFiles ? 'com-anexos-' : '') + today() + '.json';
+  const name = 'tasklist-backup-' + (withFiles ? 'com-anexos-' : '') + today() + '.json';
   const done = msg => { db.settings.lastBackup = Date.now(); save(); toast(msg); if (ui.view === 'ajustes') renderContent(); else if (ui.view === 'todas') renderContent(); };
   if (share && navigator.share && window.File) {
     try {
       const file = new File([blob], name, {type:'application/json'});
       if (!navigator.canShare || navigator.canShare({files:[file]})) {
-        await navigator.share({files:[file], title:'Backup da Lista', text:'Backup da Lista de ' + today()});
+        await navigator.share({files:[file], title:'Backup do TaskList', text:'Backup do TaskList de ' + today()});
         done('Backup compartilhado'); return;
       }
     } catch (e) {
@@ -2443,8 +2469,8 @@ function importBackup(file) {
     let d;
     try { d = JSON.parse(String(fr.result).replace(/^\uFEFF/, '')); }
     catch (e) { toast('O arquivo escolhido não é um backup (não é um JSON válido)'); return; }
-    if (d && Array.isArray(d.despesas)) { toast('Este é um backup do app de Pagamentos, não da Lista'); return; }
-    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.lists)) { toast('Este arquivo não é um backup da Lista (faltam tarefas ou listas)'); return; }
+    if (d && Array.isArray(d.despesas)) { toast('Este é um backup do app de Pagamentos, não do TaskList'); return; }
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.lists)) { toast('Este arquivo não é um backup do TaskList (faltam tarefas ou listas)'); return; }
     if (!confirm('Substituir as ' + db.tasks.length + ' tarefas atuais pelas ' + d.tasks.length + ' do backup?' + (window.Sync && Sync.enabled() ? ' A nuvem também será atualizada.' : ''))) return;
     const files = d.files; delete d.files;
     const old = localStorage.getItem(KEY);
@@ -2604,7 +2630,7 @@ $('#content').addEventListener('click', e => {
     if (c === 'notif') requestNotif();
     else if (c === 'testnotif') {
       if (!('Notification' in window) || Notification.permission !== 'granted') { toast('Ative as notificações primeiro'); return; }
-      notify('Teste do Lista', 'Se você está vendo isto, os avisos estão funcionando.');
+      notify('Teste do TaskList', 'Se você está vendo isto, os avisos estão funcionando.');
     }
     else if (c === 'clearfilters') { ui.tf = []; ui.seg = ''; ui.dfil = 'todas'; renderNav(); renderHeader(); renderContent(); }
     else if (c === 'testmic') testMic();
@@ -2763,6 +2789,8 @@ detail.addEventListener('click', e => {
   if (so) { const id = so.dataset.subopen; ui.subOpen = ui.subOpen === id ? null : id; ui.subSel = id; renderDetail(true); setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 30); return; }
   const ld = e.target.closest('[data-lnkdel]');
   if (ld) { if (confirm('Remover este link?')) deleteLink(t, ld.dataset.lnkdel); return; }
+  const ad = e.target.closest('[data-attdel]');
+  if (ad) { deleteAttachment(t, ad.dataset.attdel); return; }
   const ao = e.target.closest('[data-attopen]');
   if (ao) { openAttachment(t, ao.dataset.attopen); return; }
   const lk = e.target.closest('[data-lnk]');
@@ -3046,6 +3074,20 @@ document.addEventListener('keydown', e => {
   if (e.key === 'n' || e.key === 'N') { e.preventDefault(); if (ui.view === 'ajustes') setView('todas'); focusQuick(); }
   if (e.key === 'm' || e.key === 'M') { e.preventDefault(); openVoice(true); }
 });
+
+
+// Menu lateral recolhivel (computador)
+(function () {
+  const KEY2 = 'lista.side.v1', b = document.body, tg = document.getElementById('sideTg');
+  const set = min => {
+    b.classList.toggle('side-min', min);
+    tg.innerHTML = min ? sv(P.chR, 18) : sv(P.chL, 18);
+    tg.setAttribute('aria-label', min ? 'Expandir menu' : 'Recolher menu'); tg.title = min ? 'Expandir menu' : 'Recolher menu';
+  };
+  let min = false; try { min = localStorage.getItem(KEY2) === '1'; } catch (e) {}
+  set(min);
+  tg.addEventListener('click', () => { min = !b.classList.contains('side-min'); set(min); try { localStorage.setItem(KEY2, min ? '1' : '0'); } catch (e) {} });
+})();
 
 // Rede
 window.addEventListener('online', renderNav);

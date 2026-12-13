@@ -1,8 +1,8 @@
-/* Lista - Service Worker
-   Versão 2.1.0 - 12/12/2026
+/* TaskList - Service Worker
+   Versão 2.3.0 - 13/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v2.1.0';
+const CACHE = 'lista-v2.3.0';
 const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -81,8 +81,8 @@ self.addEventListener('notificationclick', event => {
 // Preparado para a etapa 2 (push do servidor via Firebase / Web Push)
 self.addEventListener('push', event => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {title: 'Lista', body: event.data && event.data.text()}; }
-  const title = data.title || 'Lista';
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {title: 'TaskList', body: event.data && event.data.text()}; }
+  const title = data.title || 'TaskList';
   const opts = {
     body: data.body || '',
     icon: 'icon-192.png',
