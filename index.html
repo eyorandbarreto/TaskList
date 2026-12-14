@@ -86,6 +86,10 @@ h1{margin:2px 0 0;font-size:calc(24px * var(--fs,1));font-weight:800;letter-spac
 .lseg button[aria-pressed="true"]{background:var(--white);color:var(--navy);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .ver{text-align:center;font-size:calc(12px * var(--fs,1));color:var(--soft);margin-top:26px}
 h1 .dot{width:12px;height:12px}
+.syn-pill{border:none;cursor:pointer;font-family:inherit}
+.syn-pill .sd{width:8px;height:8px;border-radius:50%;background:#9AA7B0;flex:none}
+.syn-pill.ok .sd{background:#5ECD7E}.syn-pill.busy .sd{background:#CFE248;animation:synp 1s infinite}.syn-pill.bad .sd{background:#C0392B}.syn-pill.out .sd{background:#58B0BB}
+@keyframes synp{50%{opacity:.25}}
 .pill{display:inline-flex;align-items:center;gap:6px;background:var(--white);border-radius:999px;padding:6px 10px;font-size:calc(11px * var(--fs,1));font-weight:700;color:var(--deep);white-space:nowrap}
 .pill.off{background:var(--navy);color:var(--lime)}
 .icon-btn{width:44px;height:44px;border-radius:12px;border:none;background:transparent;color:inherit;display:inline-flex;align-items:center;justify-content:center}
@@ -756,6 +760,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
         <div class="date-label" id="dateLabel"></div>
         <h1 id="viewTitle">Hoje</h1>
         <span class="pill" id="netPill" hidden></span>
+        <button class="pill syn-pill" id="synPill" type="button" hidden></button>
       </div>
       <button class="arrow" id="nextBtn" type="button" aria-label="Próximo"><span data-icon="chR"></span></button>
       <div class="d-actions"><button class="d-btn" type="button" id="deskAdd" aria-label="Nova tarefa" title="Nova tarefa (N)"><span data-icon="plus"></span></button><button class="d-btn mic" type="button" id="deskMic" aria-label="Nova tarefa por voz" title="Falar (M)"><span data-icon="mic"></span></button></div>
@@ -891,7 +896,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.5.2';
+const VERSION = '2.6.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -3410,6 +3415,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   let st; try { st = Object.assign(S0(), JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { st = S0(); }
   const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
   let ad = null, user = null, unsub = null, pushing = false, again = false, timer = null, filesBusy = false, fileProg = '', errMsg = '', mailForm = false, busyAuth = false;
+  let infoMsg = '', lastMail = '';
   let status = configured ? (st.enabled ? 'conectando' : 'off') : 'naoconfig';
   const META_KEYS = ['defaultList', 'reminderMin', 'summary', 'summaryTime'];
   const TASK_SKIP = ['notifiedFor', 'snoozeUntil', 'updatedAt'];
@@ -3456,13 +3462,14 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       render();
     } catch (e) { console.warn(e); }
   }
-  function refreshUI() { try { if (ui.view === 'ajustes' && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderContent(); } catch (e) {} }
+  function refreshUI() { try { updatePill(); } catch (e) {} try { if (ui.view === 'ajustes' && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderContent(); } catch (e) {} }
   function friendly(e) {
     const c = String(e && (e.code || e.message) || e);
     if (/permission-denied|unauthorized/.test(c)) return 'Sem permissão no Firebase. Confira as regras de segurança.';
     if (/unavailable|network|offline|failed to fetch/i.test(c)) return 'Sem conexão com o Firebase.';
     if (/popup-closed|cancelled-popup/.test(c)) return 'Login cancelado.';
-    if (/invalid-credential|wrong-password|user-not-found/.test(c)) return 'E-mail ou senha incorretos.';
+    if (/too-many-requests/.test(c)) return 'Muitas tentativas. Aguarde alguns minutos ou toque em "Esqueci a senha".';
+    if (/invalid-credential|wrong-password|user-not-found/.test(c)) return 'E-mail ou senha incorretos. Se a conta foi criada com o Google, use "Entrar com Google". Ou toque em "Esqueci a senha".';
     if (/email-already-in-use/.test(c)) return 'Este e-mail já tem conta. Use Entrar.';
     if (/weak-password/.test(c)) return 'Senha fraca. Use pelo menos 6 caracteres.';
     if (/invalid-email/.test(c)) return 'E-mail inválido.';
@@ -3492,6 +3499,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
         }
       },
       async signInEmail(em, pw, create) { if (create) await AU.createUserWithEmailAndPassword(auth, em, pw); else await AU.signInWithEmailAndPassword(auth, em, pw); },
+      async resetPassword(em) { await AU.sendPasswordResetEmail(auth, em); },
       async signOut() { await AU.signOut(auth); },
       async fetchAll(uid) {
         const [ts, ms] = await Promise.all([F.getDocs(F.collection(fs, 'users', uid, 'tasks')), F.getDoc(F.doc(fs, 'users', uid, 'meta', 'state'))]);
@@ -3722,7 +3730,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && user) { push(); } });
 
   async function authRun(fn) {
-    if (busyAuth) return; busyAuth = true; errMsg = ''; status = 'conectando'; refreshUI();
+    if (busyAuth) return; busyAuth = true; errMsg = ''; infoMsg = ''; status = 'conectando'; refreshUI();
     try { if (!ad) await start(); if (!ad) throw new Error('Sem conexão. Tente de novo quando houver internet.'); await fn(); }
     catch (e) { errMsg = friendly(e); status = 'off'; toast(errMsg); }
     finally { busyAuth = false; refreshUI(); }
@@ -3740,8 +3748,9 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
         <p>Entre com a sua conta para manter o celular e o computador iguais, com tarefas, subtarefas e anexos.</p>
         ${status === 'conectando' ? '<div class="row"><span>Estado</span><span>Conectando...</span></div>' : ''}
         ${errMsg ? `<div class="row"><span class="status-bad">${esc(errMsg)}</span></div>` : ''}
+        ${infoMsg ? `<div class="row"><span class="status-ok">${esc(infoMsg)}</span></div>` : ''}
         <div class="btns"><button class="btn primary sm" type="button" data-cmd="syncin">Entrar com Google</button><button class="btn ghost sm" type="button" data-cmd="syncmail">${mailForm ? 'Fechar e-mail' : 'Entrar com e-mail e senha'}</button></div>
-        ${mailForm ? `<div class="sy-mail"><label class="sr" for="syEmail">E-mail</label><input id="syEmail" type="email" autocomplete="email" placeholder="E-mail"><label class="sr" for="syPass">Senha</label><input id="syPass" type="password" autocomplete="current-password" placeholder="Senha (6 caracteres ou mais)"><div class="btns"><button class="btn primary sm" type="button" data-cmd="syncmailin">Entrar</button><button class="btn ghost sm" type="button" data-cmd="syncmailup">Criar conta</button></div></div>` : ''}
+        ${mailForm ? `<div class="sy-mail"><label class="sr" for="syEmail">E-mail</label><input id="syEmail" type="email" autocomplete="email" placeholder="E-mail" value="${esc(lastMail)}"><label class="sr" for="syPass">Senha</label><input id="syPass" type="password" autocomplete="current-password" placeholder="Senha (6 caracteres ou mais)"><div class="btns"><button class="btn primary sm" type="button" data-cmd="syncmailin">Entrar</button><button class="btn ghost sm" type="button" data-cmd="syncmailup">Criar conta</button></div><div class="btns"><button class="btn ghost sm" type="button" data-cmd="syncreset">Esqueci a senha</button></div></div>` : ''}
       </section>`;
     }
     const n = allAtts().length, up = allAtts().filter(a => st.uploaded[a.id]).length;
@@ -3759,8 +3768,18 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     else if (c === 'syncmail') { mailForm = !mailForm; refreshUI(); }
     else if (c === 'syncmailin' || c === 'syncmailup') {
       const em = ($('#syEmail') || {}).value || '', pw = ($('#syPass') || {}).value || '';
+      lastMail = em.trim();
       if (!em || !pw) { toast('Digite o e-mail e a senha'); return; }
       authRun(() => ad.signInEmail(em.trim(), pw, c === 'syncmailup'));
+    }
+    else if (c === 'syncreset') {
+      const em = (($('#syEmail') || {}).value || '').trim();
+      lastMail = em;
+      if (!em) { toast('Digite o seu e-mail acima e toque em Esqueci a senha'); return; }
+      authRun(async () => {
+        if (!ad.resetPassword) throw new Error('Recuperação de senha indisponível.');
+        await ad.resetPassword(em); status = 'off'; infoMsg = 'Enviamos um e-mail para criar uma nova senha. Veja também a caixa de spam.'; toast('E-mail de recuperação enviado');
+      });
     }
     else if (c === 'syncnow') { if (!user) return; status = 'conectando'; refreshUI(); connect(); }
     else if (c === 'syncfiles') { st.storageErr = ''; persist(); filesLoop(); refreshUI(); }
@@ -3771,6 +3790,30 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       Promise.resolve(ad && ad.signOut()).catch(() => {}); user = null; status = 'off'; refreshUI();
     }
   }
+  function updatePill() {
+    const el = document.getElementById('synPill'); if (!el) return;
+    if (!configured) { el.hidden = true; return; }
+    const hm = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    let cls = 'out', tx = 'Entrar para sincronizar';
+    if (user) {
+      if (status === 'ok') { cls = 'ok'; tx = 'Sincronizado' + (st.lastSync ? ' às ' + hm(st.lastSync) : ''); }
+      else if (status === 'conectando' || status === 'enviando') { cls = 'busy'; tx = 'Sincronizando...'; }
+      else if (status === 'erro') { cls = 'bad'; tx = 'Erro ao sincronizar'; }
+      else if (status === 'offline') { cls = 'out'; tx = 'Sincroniza ao voltar a internet'; }
+      else { cls = 'out'; tx = 'Toque para sincronizar'; }
+    }
+    el.className = 'pill syn-pill ' + cls; el.hidden = false;
+    el.innerHTML = '<i class="sd"></i>' + esc(tx);
+    el.setAttribute('aria-label', user ? 'Sincronizar agora. ' + tx : 'Entrar para sincronizar');
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('#synPill'); if (!b) return;
+    if (!user) { setView('ajustes'); return; }
+    if (status === 'conectando' || status === 'enviando') return;
+    status = 'conectando'; refreshUI(); connect(); toast('Sincronizando...');
+  });
+  setInterval(() => { try { updatePill(); } catch (e) {} }, 4000);
+  setTimeout(() => { try { updatePill(); } catch (e) {} }, 300);
   window.Sync = {
     configured, schedule() { if (!user || !st.first) return; clearTimeout(timer); timer = setTimeout(push, 1500); },
     start, cmd, cardHTML, fetchFile, removeFile, push, filesLoop,
