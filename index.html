@@ -896,7 +896,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.6.0';
+const VERSION = '2.8.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -2414,6 +2414,7 @@ function settingsHTML() {
     : 'No Chrome ou Edge: use o botão abaixo ou o ícone de instalar na barra de endereço.';
   return `<div class="cards">
     ${window.Sync ? Sync.cardHTML() : ''}
+    ${duetCardHTML()}
     <section class="card">
       <h2>Notificações</h2>
       <p>Lembretes de cada tarefa com hora marcada e um resumo do dia. Nesta versão os avisos saem enquanto o app está aberto ou em segundo plano; com o servidor (etapa 2) chegarão mesmo com ele fechado.</p>
@@ -2689,6 +2690,9 @@ $('#content').addEventListener('click', e => {
     else if (c === 'testmic') testMic();
     else if (c === 'trashopen') setView('lixeira');
     else if (c === 'welcome') openWelcome();
+    else if (c === 'duetsave') duetSave();
+    else if (c === 'duetnow') duetRun(true);
+    else if (c === 'duetoff') duetOff();
     else if (c === 'trashrestore') { const t = restoreTrash(b.dataset.tid); if (t) toast('Tarefa restaurada: ' + t.title); }
     else if (c === 'trashdel') { if (confirm('Excluir de vez? Não dá para desfazer.')) trashPurge([b.dataset.tid]); }
     else if (c === 'trashempty') { const n = (db.trash || []).length; if (n && confirm('Esvaziar a lixeira? As ' + n + ' tarefas serão apagadas de vez.')) trashPurge((db.trash || []).map(e => e.task.id)); }
@@ -3143,6 +3147,84 @@ document.addEventListener('keydown', e => {
   tg.addEventListener('click', () => { min = !b.classList.contains('side-min'); set(min); try { localStorage.setItem(KEY2, min ? '1' : '0'); } catch (e) {} });
 })();
 
+// Caixa do Duet: importa tarefas de uma planilha Google (via Apps Script) sem senha no app
+const DUET_KEY = 'lista.duet.v1', DUET_PREFIX = 'https://script.google.com/macros/s/';
+let duet = {url:'', last:0, total:0, err:''}, duetBusy = false;
+try { const d0 = JSON.parse(localStorage.getItem(DUET_KEY) || 'null'); if (d0 && typeof d0 === 'object') duet = Object.assign(duet, d0); } catch (e) {}
+function duetPersist() { try { localStorage.setItem(DUET_KEY, JSON.stringify(duet)); } catch (e) {} }
+function duetCardHTML() {
+  const hm = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  if (!duet.url) return `<section class="card"><h2>Caixa do Duet</h2>
+    <p>Cole o endereço da sua planilha da Caixa do Duet. O TaskList passa a importar sozinho as tarefas que o Duet anotar lá.</p>
+    ${duet.err ? `<div class="row"><span class="status-bad">${esc(duet.err)}</span></div>` : ''}
+    <label class="sr" for="duUrl">Endereço da Caixa do Duet</label><input id="duUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec?k=...">
+    <div class="btns"><button class="btn primary sm" type="button" data-cmd="duetsave">Salvar e importar</button></div></section>`;
+  return `<section class="card"><h2>Caixa do Duet</h2>
+    <div class="row"><span>Estado</span><span class="${duet.err ? 'status-bad' : 'status-ok'}" style="font-weight:700">${esc(duetBusy ? 'Verificando...' : duet.err ? duet.err : duet.last ? 'Verificado às ' + hm(duet.last) : 'Conectada')}</span></div>
+    <div class="row"><span>Importadas</span><span>${duet.total} ${duet.total === 1 ? 'tarefa' : 'tarefas'}</span></div>
+    <div class="btns"><button class="btn primary sm" type="button" data-cmd="duetnow">Importar agora</button><button class="btn ghost sm" type="button" data-cmd="duetoff">Desconectar</button></div>
+    <p class="muted-s">O app verifica a caixa ao abrir e a cada 10 minutos enquanto estiver aberto.</p></section>`;
+}
+function duetValid(u) { try { const x = new URL(u); return u.startsWith(DUET_PREFIX) && x.searchParams.get('k'); } catch (e) { return false; } }
+function duetSave() {
+  const v = (($('#duUrl') || {}).value || '').trim();
+  if (!duetValid(v)) { duet.err = 'Endereço inválido. Ele deve começar com ' + DUET_PREFIX + ' e terminar com ?k=sua-chave'; renderContent(); return; }
+  duet = {url:v, last:0, total:duet.total || 0, err:''}; duetPersist(); renderContent(); duetRun(true);
+}
+function duetOff() {
+  if (!confirm('Desconectar a Caixa do Duet? As tarefas já importadas continuam no app.')) return;
+  duet = {url:'', last:0, total:duet.total || 0, err:''}; duetPersist(); renderContent();
+}
+function duetItemToTask(r) {
+  const raw = String(r.id == null ? '' : r.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+  const title = String(r.titulo || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!raw || !title) return null;
+  const id = 'dt-' + raw;
+  if (find(id) || (db.trash || []).some(x => x.task && x.task.id === id)) return 'dup';
+  const cta = fold(String(r.conta || '').trim());
+  const fl = String(r.lista || '').trim() || (/^(empresa|trabalho)/.test(cta) ? 'Trabalho' : /^pessoal/.test(cta) ? 'Pessoal' : ''), f = fold(fl);
+  const list = fl ? db.lists.find(l => fold(l.name) === f || fold(l.name).replace(/\s+/g, '') === f.replace(/\s+/g, '')) : null;
+  const listId = list ? list.id : db.settings.defaultList;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(r.data || '').trim()) ? String(r.data).trim() : '';
+  const hm = /^(\d{1,2}):(\d{2})$/.exec(String(r.hora || '').trim());
+  const time = hm && +hm[1] < 24 && +hm[2] < 60 ? pad(+hm[1]) + ':' + hm[2] : '';
+  const pr = fold(String(r.prioridade || ''));
+  const tokens = String(r.etiqueta || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 5);
+  let tags = []; try { if (tokens.length) tags = resolveTagTokens(listId, tokens, false).ids || []; } catch (e) {}
+  const t = makeTask({title, date, time, listId, tags, priority:/^(alta|media|baixa)$/.test(pr) ? pr : 'media'});
+  t.id = id;
+  const ori = String(r.origem || '').trim().slice(0, 200), nt = String(r.notas || '').trim().slice(0, 400);
+  t.notes = [ori ? 'Origem: ' + ori : '', cta ? 'Conta: ' + String(r.conta).trim().slice(0, 40) : '', nt].filter(Boolean).join('\n');
+  return t;
+}
+async function duetRun(manual) {
+  if (!duet.url || duetBusy || !duetValid(duet.url)) return;
+  if (!navigator.onLine) { if (manual) toast('Sem internet. Tente de novo quando voltar.'); return; }
+  duetBusy = true; if (ui.view === 'ajustes') renderContent();
+  try {
+    const r = await fetch(duet.url, {cache:'no-store'});
+    const j = await r.json();
+    if (!j || !j.ok) throw new Error(j && j.erro === 'chave' ? 'Chave incorreta. Confira o endereço.' : 'A planilha não respondeu.');
+    const done = [], made = [];
+    (j.itens || []).slice(0, 50).forEach(it => {
+      const t = duetItemToTask(it); if (t === null) return;
+      if (t !== 'dup') { db.tasks.push(t); made.push(t); }
+      done.push(String(it.id));
+    });
+    if (made.length) { save(); render(); }
+    if (done.length) { const u = new URL(duet.url); u.searchParams.set('feito', done.join(',')); await fetch(u.toString(), {cache:'no-store'}).catch(() => {}); }
+    duet.total += made.length; duet.last = Date.now(); duet.err = ''; duetPersist();
+    if (made.length) toast(made.length === 1 ? 'Nova tarefa do Duet: ' + made[0].title : made.length + ' novas tarefas do Duet');
+    else if (manual) toast('Nada novo na Caixa do Duet');
+  } catch (e) {
+    duet.err = /Chave|planilha/.test(String(e && e.message)) ? e.message : 'Não consegui ler a caixa. Confira o endereço e a publicação do script.'; duetPersist();
+    if (manual) toast(duet.err);
+  } finally { duetBusy = false; if (ui.view === 'ajustes') renderContent(); }
+}
+setTimeout(() => duetRun(false), 4000);
+setInterval(() => { if (!document.hidden) duetRun(false); }, 600000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - duet.last > 120000) duetRun(false); });
+
 // Rede
 window.addEventListener('online', renderNav);
 window.addEventListener('offline', renderNav);
@@ -3478,15 +3560,30 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     return String(e && e.message || e).slice(0, 140);
   }
 
+  // ---- anexos dentro do Firestore: pedaços de texto base64 (sem Blaze)
+  const FILE_MAX = 5 * 1024 * 1024, CHUNK = 600000;
+  function blobToChunks(blob) {
+    return new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onerror = () => no(r.error || new Error('leitura'));
+      r.onload = () => { const s = String(r.result), b64 = s.slice(s.indexOf(',') + 1), out = []; for (let i = 0; i < b64.length; i += CHUNK) out.push(b64.slice(i, i + CHUNK)); ok(out.length ? out : ['']); };
+      r.readAsDataURL(blob);
+    });
+  }
+  function chunksToBlob(parts, type) {
+    const arrs = parts.map(p => { const bin = atob(p), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; });
+    return new Blob(arrs, {type:type || 'application/octet-stream'});
+  }
+  let bigCount = 0;
+
   // ---- adaptador do Firebase (único trecho que usa o SDK)
   async function makeFirebase() {
     const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
-    const [A, AU, F, ST] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js'), import(B + 'firebase-storage.js')]);
-    let app, auth, fs, stg = null;
+    const [A, AU, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+    let app, auth, fs;
     return {
       async init() {
         app = A.initializeApp(cfg); auth = AU.getAuth(app); fs = F.getFirestore(app);
-        try { if (cfg.storageBucket) stg = ST.getStorage(app); } catch (e) { stg = null; }
         AU.getRedirectResult(auth).catch(e => { errMsg = friendly(e); });
       },
       onAuth(cb) { AU.onAuthStateChanged(auth, u => cb(u ? {uid:u.uid, email:u.email || ''} : null)); },
@@ -3522,13 +3619,29 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
         }
       },
       storage: {
-        ok: () => !!stg,
-        upload: (uid, id, blob) => new Promise((res, rej) => {
-          const t = ST.uploadBytesResumable(ST.ref(stg, 'users/' + uid + '/files/' + id), blob, {contentType:blob.type || 'application/octet-stream'});
-          t.on('state_changed', null, rej, res);
-        }),
-        download: (uid, id) => ST.getBlob(ST.ref(stg, 'users/' + uid + '/files/' + id)),
-        remove: (uid, id) => ST.deleteObject(ST.ref(stg, 'users/' + uid + '/files/' + id))
+        ok: () => true,
+        async upload(uid, id, blob) {
+          const parts = await blobToChunks(blob), fd = F.doc(fs, 'users', uid, 'files', id);
+          for (let i = 0; i < parts.length; i += 4) {
+            const b = F.writeBatch(fs);
+            parts.slice(i, i + 4).forEach((d, k) => b.set(F.doc(fs, 'users', uid, 'files', id, 'chunks', String(i + k)), {i:i + k, d}));
+            await b.commit();
+          }
+          await F.setDoc(fd, {id, n:parts.length, size:blob.size, type:blob.type || 'application/octet-stream', updatedAt:Date.now()});
+        },
+        async download(uid, id) {
+          const m = await F.getDoc(F.doc(fs, 'users', uid, 'files', id));
+          if (!m.exists()) throw Object.assign(new Error('nf'), {code:'storage/object-not-found'});
+          const md = m.data(), q = await F.getDocs(F.collection(fs, 'users', uid, 'files', id, 'chunks'));
+          const parts = []; q.docs.forEach(d => { const x = d.data(); parts[x.i] = x.d; });
+          if (parts.length !== md.n || parts.some(x => typeof x !== 'string')) throw Object.assign(new Error('inc'), {code:'storage/object-not-found'});
+          return chunksToBlob(parts, md.type);
+        },
+        async remove(uid, id) {
+          const q = await F.getDocs(F.collection(fs, 'users', uid, 'files', id, 'chunks'));
+          for (let i = 0; i < q.docs.length; i += 400) { const b = F.writeBatch(fs); q.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+          await F.deleteDoc(F.doc(fs, 'users', uid, 'files', id));
+        }
       }
     };
   }
@@ -3666,17 +3779,18 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     if (filesBusy || !user || !ad || !ad.storage || !ad.storage.ok() || st.storageErr) return;
     filesBusy = true;
     try {
-      const todo = allAtts().filter(a => !st.uploaded[a.id]); let n = 0;
+      const todo = allAtts().filter(a => !st.uploaded[a.id]); let n = 0; bigCount = 0;
       for (const a of todo) {
         let blob = null; try { blob = await idb.get(a.id); } catch (e) {}
         if (!blob) continue;
+        if (blob.size > FILE_MAX) { bigCount++; continue; }
         fileProg = 'Enviando anexo ' + (++n) + ' de ' + todo.length; refreshUI();
         await ad.storage.upload(st.uid, a.id, blob);
         st.uploaded[a.id] = 1; persist();
       }
     } catch (e) {
       const c = String(e && e.code || e);
-      if (/unauthorized|bucket-not-found|project-not-found|quota/.test(c)) { st.storageErr = friendly(e); if (/bucket-not-found|project-not-found/.test(c)) st.storageErr = 'O Storage ainda não está ativo no Firebase.'; persist(); }
+      if (/permission-denied|unauthorized|resource-exhausted|quota/.test(c)) { st.storageErr = friendly(e); persist(); }
     } finally { filesBusy = false; fileProg = ''; refreshUI(); }
   }
   async function fetchFile(id, quiet) {
@@ -3754,7 +3868,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       </section>`;
     }
     const n = allAtts().length, up = allAtts().filter(a => st.uploaded[a.id]).length;
-    const att = st.storageErr ? `<span class="status-bad">${esc(st.storageErr)}</span>` : (fileProg || (up ? up + (up === 1 ? ' anexo na nuvem' : ' anexos na nuvem') : (n ? 'Nenhum enviado ainda' : 'Nenhum anexo')));
+    const att = st.storageErr ? `<span class="status-bad">${esc(st.storageErr)}</span>` : (fileProg || (up ? up + (up === 1 ? ' anexo na nuvem' : ' anexos na nuvem') : (n ? 'Nenhum enviado ainda' : 'Nenhum anexo')) + (bigCount ? ' (' + bigCount + (bigCount === 1 ? ' maior' : ' maiores') + ' que 5 MB, só neste aparelho)' : ''));
     return `<section class="card"><h2>Sincronização</h2>
       <div class="row"><span>Conta</span><span class="mic-st">${esc(st.email || 'conectada')}</span></div>
       <div class="row"><span>Estado</span><span class="${status === 'erro' ? 'status-bad' : status === 'ok' ? 'status-ok' : ''}" style="font-weight:700">${esc(statusText())}</span></div>
@@ -3818,8 +3932,9 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     configured, schedule() { if (!user || !st.first) return; clearTimeout(timer); timer = setTimeout(push, 1500); },
     start, cmd, cardHTML, fetchFile, removeFile, push, filesLoop,
     enabled: () => !!(configured && st.enabled),
-    _st: () => st, _status: () => status
+    _st: () => st, _status: () => status, _chunks: {blobToChunks, chunksToBlob, FILE_MAX}
   };
+  st.storageErr = '';
   if (configured && st.enabled) start();
 })();
 </script>
