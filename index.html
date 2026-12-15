@@ -146,7 +146,9 @@ h1 .dot{width:12px;height:12px}
 .t-mail{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#58B0BB;flex:none;text-decoration:none}
 .t-mail:hover{background:#F0F0F0}
 .bc-meta .t-mail{width:28px;height:28px;margin:-4px 0}
-.mail-row{margin:12px 0 0}
+.mail-row{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.mail-hint{flex-basis:100%;margin:2px 0 0;font-size:13px;color:var(--muted);line-height:1.4}
+.mail-copy{cursor:pointer;font:inherit;font-weight:700}
 .mail-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid #58B0BB;border-radius:10px;color:#1E4847;font-weight:700;text-decoration:none;background:#fff}
 html[data-dark="1"] .mail-btn{background:#2A3844;color:#6BD9D0}
 .t-meta{display:flex;gap:6px;margin-top:4px;font-size:calc(13px * var(--fs,1));color:var(--muted);align-items:center;flex-wrap:wrap}
@@ -902,7 +904,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.2';
+const VERSION = '2.8.3';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -967,8 +969,22 @@ function mailUrl(v) {
 }
 function mailLink(t, cls, inner) {
   const u = mailUrl(t && t.link); if (!u) return '';
-  return `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir e-mail no Gmail" title="Abrir e-mail no Gmail">${inner}</a>`;
+  return `<a class="${cls}" href="${esc(u)}" data-sub="${esc(String(t.mailSubject || t.title || '').slice(0, 200))}" target="_blank" rel="noopener noreferrer" aria-label="Abrir e-mail no Gmail" title="Abrir e-mail no Gmail">${inner}</a>`;
 }
+const isTouch = () => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } };
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch (e) {}
+  try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[data-sub]'); if (!a) return;
+  if (!isTouch()) return;
+  copyText(a.dataset.sub || '').then(ok => { if (ok) toast('Assunto copiado. Cole na busca do Gmail.'); });
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-copysub]'); if (!b) return;
+  copyText(b.dataset.copysub || '').then(ok => toast(ok ? 'Assunto copiado. Cole na busca do Gmail.' : 'Não consegui copiar.'));
+});
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -2128,7 +2144,7 @@ function renderDetail(force) {
           </details>
       </div></div>
       ${tfldHTML(t, 'notes', false)}
-      ${mailUrl(t.link) ? `<div class="mail-row">${mailLink(t, 'mail-btn', I.mail + '<span>Abrir e-mail</span>')}</div>` : ''}
+      ${mailUrl(t.link) ? `<div class="mail-row">${mailLink(t, 'mail-btn', I.mail + '<span>Abrir e-mail</span>')}<button class="mail-btn mail-copy" type="button" data-copysub="${esc(String(t.mailSubject || t.title || '').slice(0, 200))}"><span>Copiar assunto</span></button>${isTouch() ? '<p class="mail-hint">No celular, o Gmail abre a caixa de entrada. Cole o assunto copiado na busca do Gmail para achar o e-mail.</p>' : ''}</div>` : ''}
     </div>
     <div>
       <div class="sec-title"><span>Subtarefas</span><span>${t.subtasks.length ? subDone + ' de ' + t.subtasks.length : ''}</span></div>
@@ -3212,10 +3228,10 @@ function duetItemToTask(r) {
   let tags = []; try { if (tokens.length) tags = resolveTagTokens(listId, tokens, false).ids || []; } catch (e) {}
   const ori = String(r.origem || '').trim().slice(0, 200), nt = String(r.notas || '').trim().slice(0, 600);
   const notes = [ori ? 'Origem: ' + ori : '', nt].filter(Boolean).join('\n');
-  const link = mailUrl(r.link);
+  const link = mailUrl(r.link), subj = String(r.assunto || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!ex) {
     const t = makeTask({title, date, time, listId, tags, priority:/^(alta|media|baixa)$/.test(pr) ? pr : 'media'});
-    t.id = id; t.notes = notes; if (link) t.link = link;
+    t.id = id; t.notes = notes; if (link) t.link = link; if (subj) t.mailSubject = subj;
     return {made:t};
   }
   // ja existe: atualiza so o que veio preenchido e nao mexe no que e do app
@@ -3227,6 +3243,7 @@ function duetItemToTask(r) {
   if (list) set('listId', list.id);
   if (notes) set('notes', notes);
   if (link) set('link', link);
+  if (subj) set('mailSubject', subj);
   tags.forEach(id2 => { if (!ex.tags.includes(id2)) { ex.tags.push(id2); ch = true; } });
   if (ch) ex.updatedAt = Date.now();
   return {upd:ex, ch};
