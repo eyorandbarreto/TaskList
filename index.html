@@ -905,7 +905,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.5';
+const VERSION = '2.8.6';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -3565,7 +3565,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   const SKEY = 'lista.sync.v1';
   const cfg = window.FIREBASE_CONFIG || {};
   const configured = !!(cfg.apiKey && cfg.projectId);
-  const S0 = () => ({enabled:false, uid:'', email:'', shadow:{}, meta:{h:'', u:0}, uploaded:{}, lastSync:0, first:false, storageErr:''});
+  const S0 = () => ({enabled:false, uid:'', email:'', shadow:{}, meta:{h:'', u:0}, uploaded:{}, lastSync:0, first:false, storageErr:'', recAt:0});
   let st; try { st = Object.assign(S0(), JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) { st = S0(); }
   const persist = () => { try { localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
   let ad = null, user = null, unsub = null, pushing = false, again = false, timer = null, filesBusy = false, fileProg = '', errMsg = '', mailForm = false, busyAuth = false;
@@ -3805,9 +3805,12 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   // ---- conferência automática: compara aparelho e nuvem e corrige sozinha
   let recBusy = false, lastRec = 0;
   const diag = {local:0, cloud:0, got:0, sent:0, at:0, ok:null, msg:''};
-  async function reconcile(manual) {
+  // economia de leituras no plano gratuito: a conferência completa lê todas as tarefas,
+  // então só roda a cada REC_MIN (ou quando pedida). No resto do tempo vale a escuta ao vivo.
+  const REC_MIN = 15 * 60 * 1000;
+  async function reconcile(manual, force) {
     if (!ad || !user || recBusy || pushing) return;
-    if (!manual && Date.now() - lastRec < 20000) return;
+    if (!manual && !force && Date.now() - Math.max(lastRec, st.recAt || 0) < REC_MIN) return;
     recBusy = true; lastRec = Date.now();
     try {
       if (!st.first) await firstSync();
@@ -3821,6 +3824,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       diag.sent = miss;
       if (miss) { persist(); await push(); }
       diag.local = db.tasks.length; diag.cloud = live.length + miss; diag.at = Date.now(); diag.ok = status !== 'erro';
+      st.recAt = Date.now(); persist();
       diag.msg = status === 'erro' ? 'Erro: ' + errMsg : miss ? 'Enviei ' + miss + (miss === 1 ? ' tarefa que só estava' : ' tarefas que só estavam') + ' neste aparelho.' : diag.got ? 'Recebi ' + diag.got + (diag.got === 1 ? ' tarefa' : ' tarefas') + ' da nuvem.' : 'Tudo igual na nuvem.';
       if (manual) toast(diag.msg);
     } catch (e) {
@@ -3944,7 +3948,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   window.addEventListener('online', () => { if (!configured) return; if (!ad) start(); else if (user) { connect(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && user) { push(); reconcile(false); } });
   window.addEventListener('focus', () => { if (user) reconcile(false); });
-  setInterval(() => { if (user && !document.hidden && navigator.onLine) reconcile(false); }, 120000);
+  setInterval(() => { if (user && !document.hidden && navigator.onLine) reconcile(false); }, 600000);
 
   async function authRun(fn) {
     if (busyAuth) return; busyAuth = true; errMsg = ''; infoMsg = ''; status = 'conectando'; refreshUI();
@@ -3980,7 +3984,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       <div class="row"><span>Conferência</span><span class="${diag.ok === false ? 'status-bad' : diag.ok ? 'status-ok' : ''}" style="font-weight:700">${esc(diag.at ? diag.msg + ' (' + pad(new Date(diag.at).getHours()) + ':' + pad(new Date(diag.at).getMinutes()) + ')' : 'aguardando')}</span></div>
       <div class="row"><span>Anexos</span><span>${att}</span></div>
       <div class="btns"><button class="btn primary sm" type="button" data-cmd="syncnow">Sincronizar agora</button><button class="btn ghost sm" type="button" data-cmd="syncverify">Conferir</button>${st.storageErr ? '<button class="btn ghost sm" type="button" data-cmd="syncfiles">Tentar anexos de novo</button>' : ''}<button class="btn ghost sm" type="button" data-cmd="syncout">Sair</button></div>
-      <p class="muted-s">A sincronização e a conferência acontecem sozinhas. Se o código da conta for igual nos seus aparelhos, eles usam o mesmo banco.</p>
+      <p class="muted-s">A sincronização acontece sozinha, e a conferência completa roda de tempos em tempos. Se o código da conta for igual nos seus aparelhos, eles usam o mesmo banco.</p>
     </section>`;
   }
   function cmd(c) {
@@ -4036,8 +4040,8 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   setInterval(() => { try { updatePill(); } catch (e) {} }, 4000);
   setTimeout(() => { try { updatePill(); } catch (e) {} }, 300);
   window.Sync = {
-    configured, schedule() { if (!user) return; if (!st.first) { reconcile(false); return; } clearTimeout(timer); timer = setTimeout(push, 1500); },
-    reconcile,
+    configured, schedule() { if (!user) return; if (!st.first) { reconcile(false, true); return; } clearTimeout(timer); timer = setTimeout(push, 1500); },
+    reconcile, _throttleReset: () => { lastRec = 0; st.recAt = 0; },
     start, cmd, cardHTML, fetchFile, removeFile, push, filesLoop,
     enabled: () => !!(configured && st.enabled),
     _st: () => st, _status: () => status, _chunks: {blobToChunks, chunksToBlob, FILE_MAX}
