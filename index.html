@@ -905,7 +905,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.6';
+const VERSION = '2.8.7';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -2279,7 +2279,7 @@ async function requestNotif() {
     return;
   }
   const r = await Notification.requestPermission();
-  if (r === 'granted') { db.settings.notify = true; save(); toast('Notificações ativadas'); notify('TaskList', 'Pronto! Você vai receber os lembretes por aqui.'); }
+  if (r === 'granted') { db.settings.notify = true; save(); pushRegister(); toast('Notificações ativadas'); notify('TaskList', 'Pronto! Você vai receber os lembretes por aqui.'); }
   else if (r === 'denied') toast('Notificações bloqueadas. Libere nas configurações do navegador.');
   render();
 }
@@ -2353,6 +2353,7 @@ function handleNotifAction(action, id, sid) {
   if (action === 'done' && t) { if (sid) { const x = t.subtasks.find(y => y.id === sid); if (x && !x.done) toggleSub(id, sid); } else if (!t.done) toggleTask(id); }
   else if (action === 'snooze' && t) { if (sid) snoozeSub(id, sid, 60); else snoozeTask(id, 60); }
   else if (t) { setView(t.done ? 'concluidas' : 'todas'); openDetail(id, sid); }
+  else if (action === 'novas') { ui.dfil = 'hoje'; setView('todas'); duetRun(false); }
   else { ui.dfil = 'hoje'; setView('todas'); }
 }
 
@@ -3540,8 +3541,41 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   }
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data && e.data.type === 'notif') handleNotifAction(e.data.action, e.data.id, e.data.sid);
+    else if (e.data && e.data.type === 'push') { pushClear(); duetRun(false); }
   });
 }
+
+/* ---------- Push do servidor (Apps Script via FCM) e número no ícone ---------- */
+const PUSH_KEY = 'lista.push.v1';
+function pushClear() {
+  try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {}
+  try {
+    if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(reg => {
+      if (reg && reg.getNotifications) reg.getNotifications({tag:'tl-novas'}).then(ns => ns.forEach(n => n.close())).catch(() => {});
+    }).catch(() => {});
+  } catch (e) {}
+}
+async function pushRegister() {
+  const cfg = window.FIREBASE_CONFIG || {};
+  if (!cfg.vapidKey || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!duet.url || !duetValid(duet.url) || !navigator.onLine || !('PushManager' in window)) return;
+  let st = {}; try { st = JSON.parse(localStorage.getItem(PUSH_KEY) || '{}') || {}; } catch (e) {}
+  if (st.at && Date.now() - st.at < 6 * 3600000 && st.url === duet.url) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const B = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    const A = await import(B + 'firebase-app.js'), M = await import(B + 'firebase-messaging.js');
+    const app = A.getApps().find(x => x.name === 'push') || A.initializeApp(cfg, 'push');
+    const tok = await M.getToken(M.getMessaging(app), {vapidKey: cfg.vapidKey, serviceWorkerRegistration: reg});
+    if (!tok) return;
+    const r = await fetch(duet.url + '&t=' + encodeURIComponent(tok), {cache:'no-store'});
+    const j = await r.json();
+    if (j && j.ok) localStorage.setItem(PUSH_KEY, JSON.stringify({at:Date.now(), url:duet.url}));
+  } catch (e) { console.warn('Push não registrado', e); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pushClear(); });
+window.addEventListener('focus', pushClear);
+setTimeout(() => { pushClear(); pushRegister(); }, 6000);
 
 /* ---------- Início ---------- */
 (function start() {

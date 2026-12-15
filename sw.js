@@ -2,8 +2,8 @@
    Versão 2.8.6 - 13/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v2.8.6';
-const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './lib-xlsx.js', './lib-mammoth.js', './icon-192.png', './icon-512.png'];
+const CACHE = 'lista-v2.8.7';
+const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './lib-xlsx.js', './lib-mammoth.js', './icon-192.png', './icon-512.png', './badge-96.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -69,27 +69,47 @@ self.addEventListener('notificationclick', event => {
     const all = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
     if (all.length) {
       const c = all[0];
-      c.postMessage({type: 'notif', action, id, sid});
+      c.postMessage({type: 'notif', action: (n.data && n.data.novas) ? 'novas' : action, id, sid});
       try { await c.focus(); } catch (e) { /* alguns navegadores não permitem foco */ }
       return;
     }
+    if (n.data && n.data.novas) { await self.clients.openWindow('./?acao=novas'); return; }
     const q = id ? '?acao=' + encodeURIComponent(action) + '&id=' + encodeURIComponent(id) + (sid ? '&sid=' + encodeURIComponent(sid) : '') : '';
     await self.clients.openWindow('./' + q);
   })());
 });
 
-// Preparado para a etapa 2 (push do servidor via Firebase / Web Push)
+// Push do servidor (Apps Script via FCM): resumo das tarefas novas, como no WhatsApp
 self.addEventListener('push', event => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {title: 'TaskList', body: event.data && event.data.text()}; }
-  const title = data.title || 'TaskList';
-  const opts = {
-    body: data.body || '',
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
-    tag: data.id || 'lista-push',
-    data: {id: data.id || ''},
-    actions: data.id ? [{action: 'done', title: 'Concluir'}, {action: 'snooze', title: 'Adiar 1h'}] : []
-  };
-  event.waitUntil(self.registration.showNotification(title, opts));
+  let raw = {};
+  try { raw = event.data ? event.data.json() : {}; } catch (e) { raw = {}; }
+  const d = raw.data || raw.notification || raw || {};
+  let novos = [];
+  try { novos = JSON.parse(d.itens || '[]'); } catch (e) { novos = []; }
+  if (!Array.isArray(novos)) novos = [];
+  novos = novos.map(x => String(x).slice(0, 120)).filter(Boolean);
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    const aberto = all.find(c => c.visibilityState === 'visible');
+    if (aberto) { aberto.postMessage({type: 'push'}); return; }
+    let antes = [];
+    try {
+      const ex = await self.registration.getNotifications({tag: 'tl-novas'});
+      if (ex.length && ex[0].data && Array.isArray(ex[0].data.itens)) antes = ex[0].data.itens;
+    } catch (e) { /* segue sem acumular */ }
+    const itens = antes.concat(novos).slice(-30);
+    const n = itens.length || Number(d.n) || 1;
+    const linhas = itens.slice(0, 3);
+    if (n > linhas.length) linhas.push('e mais ' + (n - linhas.length));
+    const title = n === 1 ? '1 nova tarefa' : n + ' novas tarefas';
+    await self.registration.showNotification(title, {
+      body: linhas.join('\n') || String(d.body || 'Abra o TaskList para ver.'),
+      icon: 'icon-192.png',
+      badge: 'badge-96.png',
+      tag: 'tl-novas',
+      renotify: true,
+      data: {novas: true, itens}
+    });
+    try { if (self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(n); } catch (e) { /* sem suporte */ }
+  })());
 });
