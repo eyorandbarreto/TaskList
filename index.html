@@ -143,6 +143,12 @@ h1 .dot{width:12px;height:12px}
 .t-main{flex:1;min-width:0}
 .t-title{display:block;font-size:calc(16px * var(--fs,1));font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .task.done .t-title{text-decoration:line-through;color:var(--soft)}
+.t-mail{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#58B0BB;flex:none;text-decoration:none}
+.t-mail:hover{background:#F0F0F0}
+.bc-meta .t-mail{width:28px;height:28px;margin:-4px 0}
+.mail-row{margin:12px 0 0}
+.mail-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid #58B0BB;border-radius:10px;color:#1E4847;font-weight:700;text-decoration:none;background:#fff}
+html[data-dark="1"] .mail-btn{background:#2A3844;color:#6BD9D0}
 .t-meta{display:flex;gap:6px;margin-top:4px;font-size:calc(13px * var(--fs,1));color:var(--muted);align-items:center;flex-wrap:wrap}
 .t-meta span{display:inline-flex;align-items:center;gap:4px}
 .t-right{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
@@ -896,7 +902,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.1';
+const VERSION = '2.8.2';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -940,19 +946,29 @@ const P = {
   chL:'<path d="M15 18l-6-6 6-6"/>',
   chR:'<path d="M9 18l6-6-6-6"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
-  week:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2"/>'
+  week:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M14 14h2M8 18h2"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'
 };
 const I = {
   check:sv(P.check,18,3), mic:sv(P.mic), mic28:sv(P.mic,28), mic38:sv(P.mic,38), plus:sv(P.plus,22,2.2),
   x:sv(P.x), trash:sv(P.trash), repeat:sv(P.repeat,12), bell:sv(P.bell,12), list:sv(P.list,22), cal:sv(P.cal,22),
   sliders:sv(P.sliders,20), menu:sv(P.menu,22), chev:sv(P.chev,14,2.5), sub:sv(P.sub,12), cloudOff:sv(P.cloudOff,14),
   search:sv(P.search,20), note:sv(P.note,12), checkSmall:sv(P.check,14,3), inbox:sv(P.inbox,18), trash:sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',18), done:sv(P.done,18), week:sv(P.week,18), today:sv(P.check,18,2.4),
-  link:sv(P.link,12), clip:sv(P.clip,12), camera:sv(P.camera,16), image:sv(P.image,16), file:sv(P.file,16), fileBig:sv(P.file,56,1.5), tag:sv(P.tag,12), xs:sv(P.x,14,2.5), chL:sv(P.chL,20), chR:sv(P.chR,20), chev18:sv(P.chev,18,2.2)
+  mail:sv(P.mail,17), link:sv(P.link,12), clip:sv(P.clip,12), camera:sv(P.camera,16), image:sv(P.image,16), file:sv(P.file,16), fileBig:sv(P.file,56,1.5), tag:sv(P.tag,12), xs:sv(P.x,14,2.5), chL:sv(P.chL,20), chR:sv(P.chR,20), chev18:sv(P.chev,18,2.2)
 };
 document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = I[el.dataset.icon] || ''; });
 
 /* ---------- Utilidades ---------- */
 const $ = s => document.querySelector(s);
+function mailUrl(v) {
+  const x = String(v == null ? '' : v).trim();
+  if (!x || x.length > 600 || /\s/.test(x) || !x.startsWith('https://mail.google.com/')) return '';
+  try { const u = new URL(x); return u.protocol === 'https:' && u.hostname === 'mail.google.com' && !u.username && !u.password ? u.href : ''; } catch (e) { return ''; }
+}
+function mailLink(t, cls, inner) {
+  const u = mailUrl(t && t.link); if (!u) return '';
+  return `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir e-mail no Gmail" title="Abrir e-mail no Gmail">${inner}</a>`;
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -1651,7 +1667,7 @@ function rowHTML(t, showDate) {
   const sidA = t.isSub ? ` data-sid="${t.sid}"` : '';
   return `<div class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"${sidA}>
     <button class="badge" type="button" data-act="toggle" style="--bb:${bb};--bf:${bf}" aria-label="${t.done ? 'Reabrir' : 'Concluir'}: ${esc(t.title)}">${t.done ? I.check : esc(initials(l.name))}</button>
-    <button class="t-body" type="button" data-act="open"><span class="t-main">${top.length ? `<span class="t-top">${top.join('<span>·</span>')}</span>` : ''}${t.isSub ? `<span class="t-sub t-par">${esc(t.parent.title)}</span>` : ''}<span class="t-title">${t.isSub ? '<span class="t-arrow">&#8627;</span> ' : ''}${esc(t.title)}</span>${meta.length ? `<span class="t-meta">${meta.join('')}</span>` : ''}</span>${st ? `<span class="t-right">${st}</span>` : ''}</button>
+    <button class="t-body" type="button" data-act="open"><span class="t-main">${top.length ? `<span class="t-top">${top.join('<span>·</span>')}</span>` : ''}${t.isSub ? `<span class="t-sub t-par">${esc(t.parent.title)}</span>` : ''}<span class="t-title">${t.isSub ? '<span class="t-arrow">&#8627;</span> ' : ''}${esc(t.title)}</span>${meta.length ? `<span class="t-meta">${meta.join('')}</span>` : ''}</span>${st ? `<span class="t-right">${st}</span>` : ''}</button>${mailLink(t, 't-mail', I.mail)}
   </div>`;
 }
 
@@ -1792,6 +1808,7 @@ function cardHTML(t) {
   if (na) m.push(`<span>${I.clip}${na}</span>`);
   if (nl) m.push(`<span>${I.link}${nl}</span>`);
   if (t.notes) m.push(`<span>${I.note}</span>`);
+  { const ml = mailLink(t, 't-mail', I.mail); if (ml) m.push(ml); }
   if (t.priority === 'alta' && !t.done) m.push('<span class="chip-l" style="background:#F9DEDA;color:#A1301F">Alta</span>');
   if (!ui.view.startsWith('lista:') && db.lists.length > 1) m.push(`<span>${esc(l.name)}</span>`);
   const tg = t.tags.map(pathLabel).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -2111,6 +2128,7 @@ function renderDetail(force) {
           </details>
       </div></div>
       ${tfldHTML(t, 'notes', false)}
+      ${mailUrl(t.link) ? `<div class="mail-row">${mailLink(t, 'mail-btn', I.mail + '<span>Abrir e-mail</span>')}</div>` : ''}
     </div>
     <div>
       <div class="sec-title"><span>Subtarefas</span><span>${t.subtasks.length ? subDone + ' de ' + t.subtasks.length : ''}</span></div>
@@ -3178,9 +3196,10 @@ function duetOff() {
 function duetItemToTask(r) {
   const raw = String(r.id == null ? '' : r.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
   const title = String(r.titulo || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  if (!raw || !title) return null;
-  const id = 'dt-' + raw;
-  if (find(id) || (db.trash || []).some(x => x.task && x.task.id === id)) return 'dup';
+  if (!raw) return null;
+  const id = 'dt-' + raw, ex = find(id);
+  if (!ex && !title) return null;
+  if (!ex && (db.trash || []).some(x => x.task && x.task.id === id)) return {skip:1};
   const cta = fold(String(r.conta || '').trim());
   const fl = String(r.lista || '').trim() || (/^(empresa|trabalho)/.test(cta) ? 'Trabalho' : /^pessoal/.test(cta) ? 'Pessoal' : ''), f = fold(fl);
   const list = fl ? db.lists.find(l => fold(l.name) === f || fold(l.name).replace(/\s+/g, '') === f.replace(/\s+/g, '')) : null;
@@ -3191,11 +3210,26 @@ function duetItemToTask(r) {
   const pr = fold(String(r.prioridade || ''));
   const tokens = String(r.etiqueta || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 5);
   let tags = []; try { if (tokens.length) tags = resolveTagTokens(listId, tokens, false).ids || []; } catch (e) {}
-  const t = makeTask({title, date, time, listId, tags, priority:/^(alta|media|baixa)$/.test(pr) ? pr : 'media'});
-  t.id = id;
-  const ori = String(r.origem || '').trim().slice(0, 200), nt = String(r.notas || '').trim().slice(0, 400);
-  t.notes = [ori ? 'Origem: ' + ori : '', cta ? 'Conta: ' + String(r.conta).trim().slice(0, 40) : '', nt].filter(Boolean).join('\n');
-  return t;
+  const ori = String(r.origem || '').trim().slice(0, 200), nt = String(r.notas || '').trim().slice(0, 600);
+  const notes = [ori ? 'Origem: ' + ori : '', nt].filter(Boolean).join('\n');
+  const link = mailUrl(r.link);
+  if (!ex) {
+    const t = makeTask({title, date, time, listId, tags, priority:/^(alta|media|baixa)$/.test(pr) ? pr : 'media'});
+    t.id = id; t.notes = notes; if (link) t.link = link;
+    return {made:t};
+  }
+  // ja existe: atualiza so o que veio preenchido e nao mexe no que e do app
+  let ch = false;
+  const set = (k, v) => { if (ex[k] !== v) { ex[k] = v; ch = true; } };
+  if (title) set('title', title);
+  if (date) set('date', date);
+  if (time) set('time', time);
+  if (list) set('listId', list.id);
+  if (notes) set('notes', notes);
+  if (link) set('link', link);
+  tags.forEach(id2 => { if (!ex.tags.includes(id2)) { ex.tags.push(id2); ch = true; } });
+  if (ch) ex.updatedAt = Date.now();
+  return {upd:ex, ch};
 }
 async function duetRun(manual) {
   if (!duet.url || duetBusy || !duetValid(duet.url)) return;
@@ -3205,16 +3239,18 @@ async function duetRun(manual) {
     const r = await fetch(duet.url, {cache:'no-store'});
     const j = await r.json();
     if (!j || !j.ok) throw new Error(j && j.erro === 'chave' ? 'Chave incorreta. Confira o endereço.' : 'A planilha não respondeu.');
-    const done = [], made = [];
+    const done = [], made = [], upd = [];
     (j.itens || []).slice(0, 50).forEach(it => {
-      const t = duetItemToTask(it); if (t === null) return;
-      if (t !== 'dup') { db.tasks.push(t); made.push(t); }
+      const res = duetItemToTask(it); if (res === null) return;
+      if (res.made) { db.tasks.push(res.made); made.push(res.made); }
+      else if (res.upd && res.ch) upd.push(res.upd);
       done.push(String(it.id));
     });
-    if (made.length) { save(); render(); }
+    if (made.length || upd.length) { save(); render(); }
     if (done.length) { const u = new URL(duet.url); u.searchParams.set('feito', done.join(',')); await fetch(u.toString(), {cache:'no-store'}).catch(() => {}); }
     duet.total += made.length; duet.last = Date.now(); duet.err = ''; duetPersist();
     if (made.length) toast(made.length === 1 ? 'Nova tarefa do Duet: ' + made[0].title : made.length + ' novas tarefas do Duet');
+    else if (upd.length) toast(upd.length === 1 ? 'Tarefa atualizada pelo Duet: ' + upd[0].title : upd.length + ' tarefas atualizadas pelo Duet');
     else if (manual) toast('Nada novo na Caixa do Duet');
   } catch (e) {
     duet.err = /Chave|planilha/.test(String(e && e.message)) ? e.message : 'Não consegui ler a caixa. Confira o endereço e a publicação do script.'; duetPersist();
