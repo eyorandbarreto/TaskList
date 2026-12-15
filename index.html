@@ -896,7 +896,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.0';
+const VERSION = '2.8.1';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -3715,7 +3715,9 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     const cloudLive = all.tasks.filter(d => !d.deleted);
     const hasCloud = cloudLive.length > 0 || !!all.meta, hasLocal = db.tasks.length > 0;
     let mode = 'merge';
-    if (!hasCloud) mode = 'local'; else if (!hasLocal) mode = 'cloud'; else mode = await askMode(cloudLive.length, db.tasks.length);
+    const SEEDT = ['Toque no microfone e diga', 'Digite no campo:', 'Ative as notificações em Ajustes'];
+    const onlySeed = hasLocal && db.tasks.every(t => SEEDT.some(x => String(t.title || '').startsWith(x)));
+    if (!hasCloud) mode = 'local'; else if (!hasLocal || onlySeed) mode = 'cloud'; else mode = 'merge';
     if (mode === 'cloud') { db.tasks = []; db.trash = []; st.shadow = {}; st.meta = {h:'', u:0}; }
     if (mode === 'local') {
       const ids = new Set(db.tasks.map(t => t.id));
@@ -3726,6 +3728,33 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       if (all.meta) applyMeta(all.meta, mode === 'cloud');
     }
     st.first = true; persist(); saveLocal(); renderSoon();
+  }
+
+  // ---- conferência automática: compara aparelho e nuvem e corrige sozinha
+  let recBusy = false, lastRec = 0;
+  const diag = {local:0, cloud:0, got:0, sent:0, at:0, ok:null, msg:''};
+  async function reconcile(manual) {
+    if (!ad || !user || recBusy || pushing) return;
+    if (!manual && Date.now() - lastRec < 20000) return;
+    recBusy = true; lastRec = Date.now();
+    try {
+      if (!st.first) await firstSync();
+      const all = await ad.fetchAll(st.uid);
+      const live = all.tasks.filter(d => !d.deleted), cloudIds = new Set(live.map(d => d.id));
+      const before = db.tasks.length;
+      pull(all.tasks, all.meta);
+      diag.got = Math.max(0, db.tasks.length - before);
+      let miss = 0;
+      db.tasks.forEach(t => { if (!cloudIds.has(t.id)) { miss++; delete st.shadow[t.id]; } });
+      diag.sent = miss;
+      if (miss) { persist(); await push(); }
+      diag.local = db.tasks.length; diag.cloud = live.length + miss; diag.at = Date.now(); diag.ok = status !== 'erro';
+      diag.msg = status === 'erro' ? 'Erro: ' + errMsg : miss ? 'Enviei ' + miss + (miss === 1 ? ' tarefa que só estava' : ' tarefas que só estavam') + ' neste aparelho.' : diag.got ? 'Recebi ' + diag.got + (diag.got === 1 ? ' tarefa' : ' tarefas') + ' da nuvem.' : 'Tudo igual na nuvem.';
+      if (manual) toast(diag.msg);
+    } catch (e) {
+      diag.ok = false; diag.at = Date.now(); diag.msg = 'Erro: ' + friendly(e);
+      if (manual) toast(diag.msg);
+    } finally { recBusy = false; refreshUI(); }
   }
 
   // ---- envio das alterações deste aparelho
@@ -3830,7 +3859,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       if (unsub) { try { unsub(); } catch (e) {} }
       unsub = ad.listen(st.uid, docs => pull(docs, null), m => pull([], m), e => { status = navigator.onLine ? 'erro' : 'offline'; errMsg = friendly(e); refreshUI(); });
       status = 'ok'; st.lastSync = Date.now(); persist(); refreshUI();
-      push();
+      push().then(() => reconcile(false));
     } catch (e) { status = navigator.onLine ? 'erro' : 'offline'; errMsg = friendly(e); refreshUI(); }
   }
   async function start() {
@@ -3841,7 +3870,9 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     } catch (e) { ad = null; status = st.enabled ? 'offline' : 'off'; errMsg = friendly(e); refreshUI(); }
   }
   window.addEventListener('online', () => { if (!configured) return; if (!ad) start(); else if (user) { connect(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && user) { push(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && user) { push(); reconcile(false); } });
+  window.addEventListener('focus', () => { if (user) reconcile(false); });
+  setInterval(() => { if (user && !document.hidden && navigator.onLine) reconcile(false); }, 120000);
 
   async function authRun(fn) {
     if (busyAuth) return; busyAuth = true; errMsg = ''; infoMsg = ''; status = 'conectando'; refreshUI();
@@ -3872,9 +3903,12 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     return `<section class="card"><h2>Sincronização</h2>
       <div class="row"><span>Conta</span><span class="mic-st">${esc(st.email || 'conectada')}</span></div>
       <div class="row"><span>Estado</span><span class="${status === 'erro' ? 'status-bad' : status === 'ok' ? 'status-ok' : ''}" style="font-weight:700">${esc(statusText())}</span></div>
+      <div class="row"><span>Código da conta</span><span class="mic-st">${esc((st.uid || '').slice(0, 6).toUpperCase() || '-')}</span></div>
+      <div class="row"><span>Tarefas</span><span>${diag.at ? 'neste aparelho ' + diag.local + ' | nuvem ' + diag.cloud : 'verificando...'}</span></div>
+      <div class="row"><span>Conferência</span><span class="${diag.ok === false ? 'status-bad' : diag.ok ? 'status-ok' : ''}" style="font-weight:700">${esc(diag.at ? diag.msg + ' (' + pad(new Date(diag.at).getHours()) + ':' + pad(new Date(diag.at).getMinutes()) + ')' : 'aguardando')}</span></div>
       <div class="row"><span>Anexos</span><span>${att}</span></div>
-      <div class="btns"><button class="btn primary sm" type="button" data-cmd="syncnow">Sincronizar agora</button>${st.storageErr ? '<button class="btn ghost sm" type="button" data-cmd="syncfiles">Tentar anexos de novo</button>' : ''}<button class="btn ghost sm" type="button" data-cmd="syncout">Sair</button></div>
-      <p class="muted-s">Os dados continuam salvos neste aparelho, e a sincronização acontece sozinha quando há internet.</p>
+      <div class="btns"><button class="btn primary sm" type="button" data-cmd="syncnow">Sincronizar agora</button><button class="btn ghost sm" type="button" data-cmd="syncverify">Conferir</button>${st.storageErr ? '<button class="btn ghost sm" type="button" data-cmd="syncfiles">Tentar anexos de novo</button>' : ''}<button class="btn ghost sm" type="button" data-cmd="syncout">Sair</button></div>
+      <p class="muted-s">A sincronização e a conferência acontecem sozinhas. Se o código da conta for igual nos seus aparelhos, eles usam o mesmo banco.</p>
     </section>`;
   }
   function cmd(c) {
@@ -3896,6 +3930,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
       });
     }
     else if (c === 'syncnow') { if (!user) return; status = 'conectando'; refreshUI(); connect(); }
+    else if (c === 'syncverify') { if (user) reconcile(true); }
     else if (c === 'syncfiles') { st.storageErr = ''; persist(); filesLoop(); refreshUI(); }
     else if (c === 'syncout') {
       if (!confirm('Sair da sincronização? Os dados continuam neste aparelho.')) return;
@@ -3929,7 +3964,8 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   setInterval(() => { try { updatePill(); } catch (e) {} }, 4000);
   setTimeout(() => { try { updatePill(); } catch (e) {} }, 300);
   window.Sync = {
-    configured, schedule() { if (!user || !st.first) return; clearTimeout(timer); timer = setTimeout(push, 1500); },
+    configured, schedule() { if (!user) return; if (!st.first) { reconcile(false); return; } clearTimeout(timer); timer = setTimeout(push, 1500); },
+    reconcile,
     start, cmd, cardHTML, fetchFile, removeFile, push, filesLoop,
     enabled: () => !!(configured && st.enabled),
     _st: () => st, _status: () => status, _chunks: {blobToChunks, chunksToBlob, FILE_MAX}

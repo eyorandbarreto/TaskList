@@ -1,8 +1,8 @@
 /* TaskList - Service Worker
-   Versão 2.8.0 - 13/12/2026
+   Versão 2.8.1 - 13/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v2.8.0';
+const CACHE = 'lista-v2.8.1';
 const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './lib-xlsx.js', './lib-mammoth.js', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
