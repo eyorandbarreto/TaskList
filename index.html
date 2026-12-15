@@ -904,7 +904,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.3';
+const VERSION = '2.8.4';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -3518,7 +3518,25 @@ $('#vwDel').addEventListener('click', () => { if (viewerCtx) deleteAttachment(vi
 
 /* ---------- Service Worker ---------- */
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
-  navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker não registrado', err));
+  // atualização automática: procura versão nova ao abrir, ao voltar ao app e a cada 5 min; recarrega em momento seguro
+  { let had = !!navigator.serviceWorker.controller, ready = false, reloading = false;
+    const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+    const reloadNow = () => { if (reloading) return; reloading = true; try { location.reload(); } catch (e) { reloading = false; } };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!had) { had = true; return; }
+      if (ready) return; ready = true;
+      toast('Nova versão do TaskList pronta.', 'Atualizar', reloadNow, true);
+    });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const chk = () => { try { reg.update().catch(() => {}); } catch (e) {} };
+      setTimeout(chk, 3000);
+      setInterval(() => { if (!document.hidden && navigator.onLine) chk(); }, 300000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return;
+        if (ready && !typing()) reloadNow(); else if (navigator.onLine) chk();
+      });
+    }).catch(err => console.warn('Service worker não registrado', err));
+  }
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data && e.data.type === 'notif') handleNotifAction(e.data.action, e.data.id, e.data.sid);
   });
