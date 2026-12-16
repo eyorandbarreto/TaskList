@@ -824,9 +824,9 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Abas">
-  <button class="tab" type="button" data-tab="todas"><span data-icon="check"></span>Tarefas</button>
-  <button class="tab" type="button" data-tab="listas"><span data-icon="list"></span>Listas</button>
-  <button class="tab" type="button" data-tab="ajustes"><span data-icon="sliders"></span>Ajustes</button>
+  <button class="tab" type="button" data-tab="todas"><span data-icon="tabChecks"></span>Tarefas</button>
+  <button class="tab" type="button" data-tab="listas"><span data-icon="tabList"></span>Listas</button>
+  <button class="tab" type="button" data-tab="ajustes"><span data-icon="tabSettings"></span>Ajustes</button>
 </nav>
 
 <div class="scrim" id="scrim"></div>
@@ -927,7 +927,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.10.1';
+const VERSION = '2.10.2';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -978,6 +978,9 @@ const I = {
   check:sv(P.check,18,3), mic:sv(P.mic), mic28:sv(P.mic,28), mic38:sv(P.mic,38), plus:sv(P.plus,22,2.2),
   x:sv(P.x), trash:sv(P.trash), repeat:sv(P.repeat,12), bell:sv(P.bell,12), list:sv(P.list,22), cal:sv(P.cal,22),
   sliders:sv(P.sliders,20), menu:sv(P.menu,22), chev:sv(P.chev,14,2.5), sub:sv(P.sub,12), cloudOff:sv(P.cloudOff,14),
+  tabChecks:sv('<path d="M7 12l5 5l10 -10"/><path d="M2 12l5 5m5 -5l5 -5"/>',24,1.8),
+  tabList:sv('<path d="M13 5h8"/><path d="M13 9h5"/><path d="M13 15h8"/><path d="M13 19h5"/><rect x="3" y="4" width="6" height="6" rx="1"/><rect x="3" y="14" width="6" height="6" rx="1"/>',24,1.8),
+  tabSettings:sv('<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><circle cx="12" cy="12" r="3"/>',24,1.8),
   search:sv(P.search,20), note:sv(P.note,12), checkSmall:sv(P.check,14,3), inbox:sv(P.inbox,18), trash:sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',18), done:sv(P.done,18), week:sv(P.week,18), today:sv(P.check,18,2.4),
   mail:sv(P.mail,17), link:sv(P.link,12), clip:sv(P.clip,12), camera:sv(P.camera,16), image:sv(P.image,16), file:sv(P.file,16), fileBig:sv(P.file,56,1.5), tag:sv(P.tag,12), xs:sv(P.x,14,2.5), chL:sv(P.chL,20), chR:sv(P.chR,20), chev18:sv(P.chev,18,2.2)
 };
