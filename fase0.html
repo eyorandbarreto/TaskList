@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaskList - Teste da instalacao automatica</title>
+<style>
+:root{--navy:#0A1C31;--deep:#1E4847;--teal:#6BD9D0;--teal2:#58B0BB;--lime:#CFE248;--green:#5ECD7E;--gray:#F0F0F0;--red:#A03A2C}
+*{box-sizing:border-box}body{margin:0;background:var(--gray);color:var(--navy);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0 4px}p{margin:6px 0}.muted{color:#4a5a6a;font-size:14px}
+.card{background:#fff;border-radius:12px;padding:14px 16px;margin:12px 0;border:1px solid #dfe5ea}
+.card h2{font-size:16px;margin:0 0 4px}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;background:var(--navy);color:#fff;cursor:pointer;margin:6px 6px 0 0}
+button.sec{background:#fff;color:var(--navy);border:1px solid #b9c4cc}button:disabled{opacity:.45;cursor:not-allowed}
+input{font:inherit;width:100%;padding:9px 10px;border:1px solid #b9c4cc;border-radius:8px;margin-top:6px}
+.st{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:#e8edf0;margin-left:6px;vertical-align:1px}
+.st.ok{background:var(--green);color:#0b3a1c}.st.bad{background:#f3c9c2;color:#6b1d12}.st.wait{background:var(--lime);color:#333}
+pre{background:var(--navy);color:#dfeee9;border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-word;font-size:12.5px;max-height:320px;overflow:auto;margin:8px 0 0}
+a{color:var(--deep);font-weight:600}
+</style></head><body><main>
+<h1>Teste da instalacao automatica</h1>
+<p class="muted">Pagina de validacao (Fase 0). Ela cria uma planilha de teste e um script na sua conta Google, sem passar nada por mim. Rode os passos em ordem e me envie o relatorio no final.</p>
+
+<div class="card"><h2>1. Entrar com Google <span class="st" id="s0">pendente</span></h2>
+<p class="muted">Vai aparecer "app nao verificado": toque em Avancado e depois em Continuar. Marque todas as permissoes.</p>
+<button id="b0">Entrar com Google</button><p id="who" class="muted"></p></div>
+
+<div class="card"><h2>2. Planilha <span class="st" id="s1">pendente</span></h2>
+<p class="muted">Por padrao cria uma planilha nova de teste. Para testar com a planilha que o Duet criou, cole o link dela abaixo (opcional).</p>
+<input id="sheetin" placeholder="Link da planilha do Duet (deixe vazio para criar uma de teste)" autocomplete="off">
+<button id="b1" disabled>Preparar planilha</button></div>
+
+<div class="card"><h2>3. Criar o script e publicar <span class="st" id="s2">pendente</span></h2>
+<p class="muted">Cria o script dentro da planilha, envia o codigo e publica como aplicativo da Web.</p>
+<button id="b2" disabled>Criar e publicar</button></div>
+
+<div class="card"><h2>4. Conferir o endereco <span class="st" id="s3">pendente</span></h2>
+<p class="muted">Se pedir autorizacao, abra o link, autorize (Avancado > Continuar > Permitir) e volte para testar de novo.</p>
+<button id="b3" disabled>Testar endereco</button><button id="b3o" class="sec" disabled>Abrir endereco</button></div>
+
+<div class="card"><h2>Relatorio</h2>
+<p class="muted">Copie e me envie. Tokens e chaves aparecem mascarados.</p>
+<button id="bc" class="sec">Copiar relatorio</button><pre id="log"></pre></div>
+</main>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+const CLIENT_ID='742454172812-ncpkk7f8t31dgasvu5dlom7alrqs6vuk.apps.googleusercontent.com';
+const SCOPES=['https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments','https://www.googleapis.com/auth/script.webapp.deploy','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/spreadsheets'].join(' ');
+const CODE="// Caixa do Duet - TaskList (instalada automaticamente).\nvar CHAVE = '__KEY__';\nvar ALIAS = {codigo_email: 'id', prazo: 'data'};\nfunction canon(h) { h = String(h).trim().toLowerCase(); return ALIAS[h] || h; }\n\nfunction doGet(e) {\n  var p = (e && e.parameter) || {};\n  if (!CHAVE || CHAVE === '__KEY__' || p.k !== CHAVE) return out({ok: false, erro: 'chave'});\n  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];\n  var tz = Session.getScriptTimeZone();\n  var vals = sh.getDataRange().getValues();\n  if (vals.length < 2) return out({ok: true, itens: []});\n  var head = vals[0].map(canon);\n  var col = function (n) { return head.indexOf(n); };\n  var iSt = col('status'), iId = col('id');\n  if (iSt < 0 || iId < 0) return out({ok: false, erro: 'cabecalho'});\n  var feito = p.feito ? String(p.feito).split(',') : [];\n  var itens = [];\n  for (var r = 1; r < vals.length; r++) {\n    var row = vals[r], id = String(row[iId]).trim(), st = String(row[iSt]).trim().toLowerCase();\n    if (!id) continue;\n    if (feito.indexOf(id) >= 0 && (st === 'novo' || st === 'nova')) { sh.getRange(r + 1, iSt + 1).setValue('importada'); continue; }\n    if ((st === 'novo' || st === 'nova') && itens.length < 50) {\n      var it = {};\n      head.forEach(function (h, c) {\n        var v = row[c];\n        if (v instanceof Date) v = Utilities.formatDate(v, tz, h === 'hora' ? 'HH:mm' : 'yyyy-MM-dd');\n        it[h] = String(v);\n      });\n      itens.push(it);\n    }\n  }\n  return out({ok: true, itens: itens});\n}\n\nfunction out(o) {\n  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);\n}\n";
+const MANIFEST={timeZone:'America/Sao_Paulo',dependencies:{},exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets'],webapp:{executeAs:'USER_DEPLOYING',access:'ANYONE_ANONYMOUS'}};
+const $=id=>document.getElementById(id);
+const S={token:null,email:'',sheetId:'',scriptId:'',url:'',key:''};
+function mask(t){return String(t).replace(/ya29\.[\w.-]+/g,'ya29.***').replace(/(\?k=)[\w-]+/g,'$1****').replace(/AKfycb[\w-]{10,}/g,m=>m.slice(0,12)+'...');}
+function log(m){const el=$('log');el.textContent+=new Date().toLocaleTimeString('pt-BR')+'  '+mask(m)+'\n';el.scrollTop=el.scrollHeight;}
+function st(id,k,t){const e=$(id);e.className='st '+k;e.textContent=t;}
+async function api(url,method,body){
+  const r=await fetch(url,{method:method||'GET',headers:{Authorization:'Bearer '+S.token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+  if(!r.ok){const msg=(j&&j.error&&(j.error.message||j.error.status))||t.slice(0,300);const e=new Error('HTTP '+r.status+': '+msg);e.status=r.status;e.msg=msg;throw e;}
+  return j;
+}
+function hint(e){const m=e.msg||e.message||'';
+  if(/not enabled the Apps Script API|usersettings/i.test(m)) log('DICA: ligue a chave em https://script.google.com/home/usersettings (Google Apps Script API) e tente de novo.');
+  if(/access_denied|admin_policy|blocked/i.test(m)) log('DICA: a conta parece bloqueada pelo administrador do Workspace.');}
+$('b0').onclick=()=>{
+  if(!window.google||!google.accounts){log('Biblioteca do Google nao carregou. Verifique a internet ou bloqueadores.');return;}
+  const tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:async r=>{
+    if(r.error){st('s0','bad','falhou');log('LOGIN ERRO: '+r.error+' '+(r.error_description||''));return;}
+    S.token=r.access_token;log('Login ok. Escopos concedidos: '+(r.scope||'').split(' ').map(x=>x.split('/').pop()).join(', '));
+    try{const a=await api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');S.email=a.user.emailAddress;
+      const dom=S.email.split('@')[1];$('who').textContent='Conta: '+S.email;log('Conta: '+S.email+(/^(gmail|googlemail)\.com$/i.test(dom)?' (Gmail pessoal)':' (dominio proprio: '+dom+')'));}
+    catch(e){log('about falhou: '+e.message);}
+    st('s0','ok','ok');$('b1').disabled=false;
+  },error_callback:e=>{st('s0','bad','falhou');log('LOGIN ERRO (popup): '+(e.type||'')+' '+(e.message||''));}});
+  tc.requestAccessToken({prompt:'consent'});
+};
+function idFrom(s){const m=String(s).match(/\/d\/([\w-]{20,})/)||String(s).match(/^([\w-]{20,})$/);return m?m[1]:'';}
+$('b1').onclick=async()=>{
+  st('s1','wait','rodando');$('b1').disabled=true;
+  try{
+    const given=idFrom($('sheetin').value.trim());
+    if(given){const j=await api('https://sheets.googleapis.com/v4/spreadsheets/'+given+'?fields=properties.title');S.sheetId=given;log('PLANILHA DO DUET acessivel pela API: "'+j.properties.title+'"');}
+    else{
+      const j=await api('https://sheets.googleapis.com/v4/spreadsheets','POST',{properties:{title:'TaskList teste Fase 0'},sheets:[{properties:{title:'Caixa do Duet'}}]});
+      S.sheetId=j.spreadsheetId;log('Planilha de teste criada.');
+      await api('https://sheets.googleapis.com/v4/spreadsheets/'+S.sheetId+'/values/A1:L2?valueInputOption=RAW','PUT',{values:[['id','titulo','data','hora','lista','etiqueta','origem','conta','notas','status','link','assunto'],['teste-1','Tarefa de teste da Fase 0','','','','','','','','nova','','']]});
+      log('Cabecalho e 1 linha de teste gravados.');
+    }
+    st('s1','ok','ok');$('b2').disabled=false;
+  }catch(e){st('s1','bad','falhou');log('PLANILHA ERRO: '+e.message);hint(e);$('b1').disabled=false;}
+};
+$('b2').onclick=async()=>{
+  st('s2','wait','rodando');$('b2').disabled=true;
+  try{
+    const a=new Uint8Array(16);crypto.getRandomValues(a);S.key=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');
+    const p=await api('https://script.googleapis.com/v1/projects','POST',{title:'Caixa do Duet TaskList',parentId:S.sheetId});
+    S.scriptId=p.scriptId;log('T2a script criado dentro da planilha: ok');
+    await api('https://script.googleapis.com/v1/projects/'+S.scriptId+'/content','PUT',{files:[{name:'Code',type:'SERVER_JS',source:CODE.replace(/__KEY__/g,S.key)},{name:'appsscript',type:'JSON',source:JSON.stringify(MANIFEST)}]});
+    log('T2b codigo e manifesto enviados: ok');
+    const v=await api('https://script.googleapis.com/v1/projects/'+S.scriptId+'/versions','POST',{description:'Instalacao automatica'});
+    log('T2c versao criada: '+v.versionNumber);
+    const d=await api('https://script.googleapis.com/v1/projects/'+S.scriptId+'/deployments','POST',{versionNumber:v.versionNumber,manifestFileName:'appsscript',description:'TaskList'});
+    const ep=(d.entryPoints||[]).find(x=>x.webApp);S.url=ep&&ep.webApp&&ep.webApp.url||'';
+    log('T2d implantacao criada. Endereco de aplicativo da Web: '+(S.url?'recebido ('+S.url.slice(0,40)+'...)':'NAO veio na resposta'));
+    if(!S.url)throw new Error('sem endereco web');
+    st('s2','ok','ok');$('b3').disabled=false;$('b3o').disabled=false;
+  }catch(e){st('s2','bad','falhou');log('SCRIPT ERRO: '+e.message);hint(e);$('b2').disabled=false;}
+};
+$('b3o').onclick=()=>window.open(S.url+'?k='+S.key,'_blank','noopener');
+$('b3').onclick=async()=>{
+  st('s3','wait','rodando');
+  try{
+    const r=await fetch(S.url+'?k='+S.key,{cache:'no-store'});const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+    if(j&&j.ok){log('T3 endereco respondeu JSON ok. Itens: '+(j.itens||[]).length+' (esperado 1 se usou a planilha de teste)');st('s3','ok','ok');}
+    else{log('T3 resposta nao foi JSON ok. HTTP '+r.status+'. Inicio: '+t.replace(/\s+/g,' ').slice(0,160));st('s3','bad','precisa autorizar');log('Provavel: falta autorizar o script uma vez. Use "Abrir endereco", autorize e teste de novo.');}
+  }catch(e){log('T3 falhou ao buscar daqui ('+e.message+'). Normal antes da autorizacao. Use "Abrir endereco", autorize e teste de novo.');st('s3','bad','precisa autorizar');}
+};
+$('bc').onclick=async()=>{try{await navigator.clipboard.writeText($('log').textContent);$('bc').textContent='Copiado';}catch(e){const r=document.createRange();r.selectNodeContents($('log'));getSelection().removeAllRanges();getSelection().addRange(r);$('bc').textContent='Selecionado: copie manualmente';}};
+log('Pagina pronta.');
+</script></body></html>
