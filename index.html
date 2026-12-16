@@ -753,6 +753,11 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
 .seg-dots[hidden]{display:none}
 .seg-dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
 .seg-dots i.on{background:var(--teal)}
+/* v2.11.0: bolinha de tarefa nova do Duet */
+.task{position:relative}
+.unr{position:absolute;top:5px;right:5px;width:11px;height:11px;border-radius:50%;background:#E5484D;border:2px solid var(--white);z-index:2;pointer-events:none}
+.bcard .unr{top:-4px;right:-4px}
+html[data-dark="1"] .unr{border-color:#1C1C1E}
 </style>
 </head>
 <body>
@@ -927,7 +932,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.10.2';
+const VERSION = '2.11.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1540,7 +1545,7 @@ function groupsBase(view) {
 }
 
 /* ---------- Renderização ---------- */
-function render() { renderNav(); renderHeader(); renderContent(); renderDetail(); }
+function render() { renderNav(); renderHeader(); renderContent(); renderDetail(); badgeSync(); }
 
 function renderNav() {
   const c = counts();
@@ -1698,6 +1703,13 @@ function initials(name) {
   return s.toUpperCase();
 }
 
+function unrDot(t) { return t.unread && !t.done && !t.isSub ? '<i class="unr" role="img" aria-label="Nova do Duet, não lida"></i>' : ''; }
+function unreadCount() { return db.tasks.filter(t => t.unread && !t.done).length; }
+function badgeSync() {
+  const n = unreadCount();
+  try { if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {}); else if (n === 0 && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {}
+  try { if (window.caches) caches.open('tl-state').then(c => c.put('unread', new Response(String(n)))).catch(() => {}); } catch (e) {}
+}
 function rowHTML(t, showDate) {
   const l = listById(t.listId), t0 = today();
   const late = !t.done && t.date && t.date < t0;
@@ -1724,7 +1736,7 @@ function rowHTML(t, showDate) {
   }
   const [bb, bf] = badgeColors(l.color);
   const sidA = t.isSub ? ` data-sid="${t.sid}"` : '';
-  return `<div class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"${sidA}>
+  return `<div class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"${sidA}>${unrDot(t)}
     <button class="badge" type="button" data-act="toggle" style="--bb:${bb};--bf:${bf}" aria-label="${t.done ? 'Reabrir' : 'Concluir'}: ${esc(t.title)}">${t.done ? I.check : esc(initials(l.name))}</button>
     <button class="t-body" type="button" data-act="open"><span class="t-main">${top.length ? `<span class="t-top">${top.join('<span>·</span>')}</span>` : ''}${t.isSub ? `<span class="t-sub t-par">${esc(t.parent.title)}</span>` : ''}<span class="t-title">${t.isSub ? '<span class="t-arrow">&#8627;</span> ' : ''}${esc(t.title)}</span>${meta.length ? `<span class="t-meta">${meta.join('')}</span>` : ''}</span>${st ? `<span class="t-right">${st}</span>` : ''}</button>${mailLink(t, 't-mail', I.mail)}
   </div>`;
@@ -1875,7 +1887,7 @@ function cardHTML(t) {
   tg.forEach(n => m.push(`<span class="chip-l">${esc(n)}</span>`));
   const sidB = t.isSub ? ` data-sid="${t.sid}"` : '';
   const par = t.isSub ? `<div class="bc-par">${esc(t.parent.title)}</div>` : '';
-  return `<div class="task bcard ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"${sidB} draggable="true">
+  return `<div class="task bcard ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"${sidB} draggable="true">${unrDot(t)}
     ${par}<div class="bc-top"><button class="bc-ck" type="button" data-act="toggle" aria-label="${t.done ? 'Reabrir' : 'Concluir'}: ${esc(t.title)}">${t.done ? I.check : ''}</button><button class="bc-body" type="button" data-act="open">${t.isSub ? '<span class="t-arrow">&#8627;</span> ' : ''}${esc(t.title)}</button></div>
     ${m.length ? `<div class="bc-meta">${m.join('')}</div>` : ''}</div>`;
 }
@@ -2209,12 +2221,13 @@ function renderDetail(force) {
 function measureBar() { const b = document.querySelector('#detail > .d-bar'); document.documentElement.style.setProperty('--dbar', (b && b.offsetHeight ? b.offsetHeight : 110) + 'px'); }
 window.addEventListener('resize', measureBar);
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
-function openDetail(id, sid) { ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; ui.dirtyList = false; renderContent(); renderDetail(true); setTimeout(() => { const d = $('#detail'); if (!d.classList.contains('inline')) { if ($('#dScroll')) $('#dScroll').scrollTop = 0; return; } const tgt = sid ? d.querySelector('.sub-card.open') : d; if (tgt) { const top = (sid ? tgt : d).getBoundingClientRect().top; if (sid) revealNode(tgt); else window.scrollBy(0, top - 12); } }, 40); }
+function openDetail(id, sid) { { const t0 = find(id); if (t0 && t0.unread) { t0.unread = false; touch(t0); save(); badgeSync(); } } ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; ui.dirtyList = false; renderContent(); renderDetail(true); setTimeout(() => { const d = $('#detail'); if (!d.classList.contains('inline')) { if ($('#dScroll')) $('#dScroll').scrollTop = 0; return; } const tgt = sid ? d.querySelector('.sub-card.open') : d; if (tgt) { const top = (sid ? tgt : d).getBoundingClientRect().top; if (sid) revealNode(tgt); else window.scrollBy(0, top - 12); } }, 40); }
 function closeDetail() { ui.sel = null; ui.subSel = null; ui.subOpen = null; renderContent(); renderDetail(); }
 
 /* ---------- Ações ---------- */
 function toggleTask(id, silent) {
   const t = find(id); if (!t) return;
+  if (t.unread) t.unread = false;
   const snap = JSON.stringify(t);
   const undo = () => { Object.assign(t, JSON.parse(snap)); save(); render(); renderDetail(true); };
   if (!t.done && t.recur !== 'none') {
@@ -3283,7 +3296,7 @@ function duetItemToTask(r) {
   const link = mailUrl(r.link), subj = String(r.assunto || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!ex) {
     const t = makeTask({title, date, time, listId, tags, priority:/^(alta|media|baixa)$/.test(pr) ? pr : 'media'});
-    t.id = id; t.notes = notes; if (link) t.link = link; if (subj) t.mailSubject = subj;
+    t.id = id; t.notes = notes; t.unread = true; if (link) t.link = link; if (subj) t.mailSubject = subj;
     return {made:t};
   }
   // ja existe: atualiza so o que veio preenchido e nao mexe no que e do app
@@ -3598,7 +3611,7 @@ if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
 /* ---------- Push do servidor (Apps Script via FCM) e número no ícone ---------- */
 const PUSH_KEY = 'lista.push.v1';
 function pushClear() {
-  try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {}
+  badgeSync();
   try {
     if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(reg => {
       if (reg && reg.getNotifications) reg.getNotifications({tag:'tl-novas'}).then(ns => ns.forEach(n => n.close())).catch(() => {});

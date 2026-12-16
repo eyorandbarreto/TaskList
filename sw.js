@@ -2,7 +2,7 @@
    Versão 2.8.6 - 13/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v2.10.2';
+const CACHE = 'lista-v2.11.0';
 const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './lib-xlsx.js', './lib-mammoth.js', './icon-192.png', './icon-512.png', './badge-96.png'];
 
 self.addEventListener('install', event => {
@@ -110,6 +110,8 @@ self.addEventListener('push', event => {
       renotify: true,
       data: {novas: true, itens}
     });
-    try { if (self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(n); } catch (e) { /* sem suporte */ }
+    let base = 0;
+    try { const c = await caches.open('tl-state'), r = await c.match('unread'); if (r) base = parseInt(await r.text(), 10) || 0; } catch (e) { base = 0; }
+    try { if (self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(base + n); } catch (e) { /* sem suporte */ }
   })());
 });
