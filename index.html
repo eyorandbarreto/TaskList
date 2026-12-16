@@ -755,8 +755,8 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
 .seg-dots i.on{background:var(--teal)}
 /* v2.11.0: bolinha de tarefa nova do Duet */
 .task{position:relative}
-.unr{position:absolute;top:5px;right:5px;width:11px;height:11px;border-radius:50%;background:#E5484D;border:2px solid var(--white);z-index:2;pointer-events:none}
-.bcard .unr{top:-4px;right:-4px}
+.unr{position:absolute;top:6px;right:6px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:#E5484D;border:2px solid var(--white);z-index:2;pointer-events:none}
+.bcard .unr{top:-5px;right:-5px}
 html[data-dark="1"] .unr{border-color:#1C1C1E}
 </style>
 </head>
@@ -932,7 +932,7 @@ html[data-dark="1"] .unr{border-color:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.11.0';
+const VERSION = '2.11.1';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
