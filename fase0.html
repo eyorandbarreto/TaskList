@@ -84,7 +84,7 @@ $('b1').onclick=async()=>{
       await api('https://sheets.googleapis.com/v4/spreadsheets/'+S.sheetId+'/values/A1:L2?valueInputOption=RAW','PUT',{values:[['id','titulo','data','hora','lista','etiqueta','origem','conta','notas','status','link','assunto'],['teste-1','Tarefa de teste da Fase 0','','','','','','','','nova','','']]});
       log('Cabecalho e 1 linha de teste gravados.');
     }
-    st('s1','ok','ok');$('b2').disabled=false;
+    st('s1','ok','ok');$('b1').disabled=false;$('b2').disabled=false;
   }catch(e){st('s1','bad','falhou');log('PLANILHA ERRO: '+e.message);hint(e);$('b1').disabled=false;}
 };
 $('b2').onclick=async()=>{
@@ -101,7 +101,7 @@ $('b2').onclick=async()=>{
     const ep=(d.entryPoints||[]).find(x=>x.webApp);S.url=ep&&ep.webApp&&ep.webApp.url||'';
     log('T2d implantacao criada. Endereco de aplicativo da Web: '+(S.url?'recebido ('+S.url.slice(0,40)+'...)':'NAO veio na resposta'));
     if(!S.url)throw new Error('sem endereco web');
-    st('s2','ok','ok');$('b3').disabled=false;$('b3o').disabled=false;
+    st('s2','ok','ok');$('b2').disabled=false;$('b3').disabled=false;$('b3o').disabled=false;
   }catch(e){st('s2','bad','falhou');log('SCRIPT ERRO: '+e.message);hint(e);$('b2').disabled=false;}
 };
 $('b3o').onclick=()=>window.open(S.url+'?k='+S.key,'_blank','noopener');
