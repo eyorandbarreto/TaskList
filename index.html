@@ -401,6 +401,17 @@ html[data-dark="1"] .as-box input{background:#0F1A24;border-color:#3A3F45}
 .swatches span{display:block;width:36px;height:36px;border-radius:50%;border:3px solid var(--white);box-shadow:0 0 0 1px #D5DADE}
 .swatches input:checked+span{box-shadow:0 0 0 3px var(--navy)}
 .swatches input:focus-visible+span{outline:2px solid var(--teal);outline-offset:3px}
+.inst-box{max-width:460px;max-height:calc(100dvh - 40px);overflow:auto}
+.inst-box h2{font-size:calc(18px * var(--fs,1))}
+.inst-box p{margin:0;font-size:calc(14px * var(--fs,1));line-height:1.5}
+.inst-box ol,.inst-box ul{margin:0;padding-left:20px;font-size:calc(14px * var(--fs,1));line-height:1.55;display:flex;flex-direction:column;gap:6px}
+.inst-box textarea{width:100%;min-height:150px;border:1px solid #D5DADE;border-radius:10px;padding:10px;font-size:max(14px,calc(13px * var(--fs,1)));line-height:1.45;resize:vertical;outline:none;color:inherit;background:#fff}
+.inst-box input[type=url]{border:1px solid #D5DADE;border-radius:10px;padding:12px;font-size:max(16px,calc(15px * var(--fs,1)));font-weight:600;outline:none;width:100%}
+.inst-note{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:calc(13px * var(--fs,1));line-height:1.5}
+.inst-err{background:#FBE7E3;color:#7A2418;border-radius:10px;padding:10px 12px;font-size:calc(13px * var(--fs,1));line-height:1.5}
+.inst-ok{color:var(--deep);font-weight:700}
+.inst-prog{list-style:none;padding-left:0!important}
+.inst-step-n{font-size:calc(12px * var(--fs,1));font-weight:800;color:var(--teal2);letter-spacing:.04em}
 .wl-box{max-width:440px;max-height:calc(100dvh - 40px);overflow:auto}
 .wl-list{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:10px;font-size:calc(14px * var(--fs,1));line-height:1.45;color:var(--navy)}
 .wl-list b{font-weight:800}
@@ -861,9 +872,14 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
     </ul>
     <div class="m-actions">
       <button class="btn ghost sm" type="button" id="wlClose">Começar</button>
+      <button class="btn ghost sm" type="button" id="wlDuet">Conectar Caixa do Duet</button>
       <button class="btn primary sm" type="button" id="wlSync">Configurar sincronização</button>
     </div>
   </div>
+</div>
+
+<div class="modal" id="inst" hidden role="dialog" aria-modal="true" aria-labelledby="instTitle">
+  <div class="m-box inst-box" id="instBox"></div>
 </div>
 
 <div class="modal" id="listModal" hidden role="dialog" aria-modal="true" aria-labelledby="lmTitle">
@@ -905,7 +921,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.10';
+const VERSION = '2.9.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -2597,6 +2613,7 @@ const WL_KEY = 'lista.bemvindo.v1';
 function openWelcome() { $('#welcome').hidden = false; }
 function closeWelcome() { $('#welcome').hidden = true; try { localStorage.setItem(WL_KEY, '1'); } catch (e) {} }
 $('#wlClose').addEventListener('click', closeWelcome);
+$('#wlDuet').addEventListener('click', () => { closeWelcome(); instOpen(); });
 $('#wlSync').addEventListener('click', () => { closeWelcome(); setView('ajustes'); setTimeout(() => { const c = document.querySelector('#content .card'); const t = [...document.querySelectorAll('#content .card h2')].find(h => /Sincroniza/.test(h.textContent)); (t || c || document.body).scrollIntoView({block:'start'}); }, 80); });
 $('#welcome').addEventListener('click', e => { if (e.target.id === 'welcome') closeWelcome(); });
 try { if (firstRun && !localStorage.getItem(WL_KEY)) setTimeout(openWelcome, 400); } catch (e) {}
@@ -2730,6 +2747,7 @@ $('#content').addEventListener('click', e => {
     else if (c === 'welcome') openWelcome();
     else if (c === 'duetsave') duetSave();
     else if (c === 'duetnow') duetRun(true);
+    else if (c === 'instopen') instOpen();
     else if (c === 'pushnow') { pushSet({ok:false, msg:'Registrando...'}); pushRegister(true); }
     else if (c === 'duetoff') duetOff();
     else if (c === 'trashrestore') { const t = restoreTrash(b.dataset.tid); if (t) toast('Tarefa restaurada: ' + t.title); }
@@ -3194,7 +3212,9 @@ function duetPersist() { try { localStorage.setItem(DUET_KEY, JSON.stringify(due
 function duetCardHTML() {
   const hm = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   if (!duet.url) return `<section class="card"><h2>Caixa do Duet</h2>
-    <p>Cole o endereço da sua planilha da Caixa do Duet. O TaskList passa a importar sozinho as tarefas que o Duet anotar lá.</p>
+    <p>O jeito mais simples: o TaskList instala tudo sozinho a partir do seu Gmail pessoal.</p>
+    <div class="btns"><button class="btn primary sm" type="button" data-cmd="instopen">Instalar automaticamente</button></div>
+    <p>Ou, se você já tem o endereço da planilha, cole aqui:</p>
     ${duet.err ? `<div class="row"><span class="status-bad">${esc(duet.err)}</span></div>` : ''}
     <label class="sr" for="duUrl">Endereço da Caixa do Duet</label><input id="duUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec?k=...">
     <div class="btns"><button class="btn primary sm" type="button" data-cmd="duetsave">Salvar e importar</button></div></section>`;
@@ -3607,6 +3627,147 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pu
 window.addEventListener('focus', pushClear);
 setInterval(() => { if (!document.hidden) pushAuto(); }, 15 * 60000);
 setTimeout(() => { pushClear(); pushRegister(); }, 6000);
+
+/* ---------- Instalador automatico da Caixa do Duet ---------- */
+const INST_CLIENT = '742454172812-ncpkk7f8t31dgasvu5dlom7alrqs6vuk.apps.googleusercontent.com';
+const INST_SCOPES = ['https://www.googleapis.com/auth/script.projects','https://www.googleapis.com/auth/script.deployments','https://www.googleapis.com/auth/script.webapp.deploy','https://www.googleapis.com/auth/drive.file','https://www.googleapis.com/auth/spreadsheets'].join(' ');
+const INST_CODE = "// Caixa do Duet - TaskList (instalada automaticamente).\nvar CHAVE = '__KEY__';\nvar ALIAS = {codigo_email: 'id', prazo: 'data'};\nfunction canon(h) { h = String(h).trim().toLowerCase(); return ALIAS[h] || h; }\n\nfunction doGet(e) {\n  var p = (e && e.parameter) || {};\n  if (!CHAVE || p.k !== CHAVE) return out({ok: false, erro: 'chave'});\n  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];\n  var tz = Session.getScriptTimeZone();\n  var vals = sh.getDataRange().getValues();\n  if (vals.length < 2) return out({ok: true, itens: []});\n  var head = vals[0].map(canon);\n  var col = function (n) { return head.indexOf(n); };\n  var iSt = col('status'), iId = col('id');\n  if (iSt < 0 || iId < 0) return out({ok: false, erro: 'cabecalho'});\n  var feito = p.feito ? String(p.feito).split(',') : [];\n  var itens = [];\n  for (var r = 1; r < vals.length; r++) {\n    var row = vals[r], id = String(row[iId]).trim(), st = String(row[iSt]).trim().toLowerCase();\n    if (!id) continue;\n    if (feito.indexOf(id) >= 0 && (st === 'novo' || st === 'nova')) { sh.getRange(r + 1, iSt + 1).setValue('importada'); continue; }\n    if ((st === 'novo' || st === 'nova') && itens.length < 50) {\n      var it = {};\n      head.forEach(function (h, c) {\n        var v = row[c];\n        if (v instanceof Date) v = Utilities.formatDate(v, tz, h === 'hora' ? 'HH:mm' : 'yyyy-MM-dd');\n        it[h] = String(v);\n      });\n      itens.push(it);\n    }\n  }\n  return out({ok: true, itens: itens});\n}\n\nfunction out(o) {\n  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);\n}\n";
+const INST_MANIFEST = {timeZone:'America/Sao_Paulo', dependencies:{}, exceptionLogging:'STACKDRIVER', runtimeVersion:'V8', oauthScopes:['https://www.googleapis.com/auth/spreadsheets'], webapp:{executeAs:'USER_DEPLOYING', access:'ANYONE_ANONYMOUS'}};
+const INST_KEY = 'lista.inst.v1';
+const INST_PROMPT = `Crie, no meu Google Drive pessoal, uma planilha chamada "Caixa do Duet". Na primeira linha da primeira aba, coloque exatamente estes cabeçalhos, um por coluna: id, titulo, data, hora, lista, etiqueta, origem, conta, notas, status, link, assunto. Formate todas as colunas como texto simples.
+
+Depois crie uma rotina que roda às 7:52, 11:52 e 16:52 (horário de Brasília), de segunda a sábado, exceto feriados nacionais. Em cada execução, leia apenas e-mails NÃO LIDOS dos últimos 3 dias da minha conta de trabalho. Ignore newsletters, propagandas e notificações automáticas. Crie uma linha somente quando o e-mail trouxer uma ação que eu precise tomar.
+
+Regras para gravar: apenas acrescente linhas, nunca apague nem altere linhas existentes. Preencha id (código único do e-mail), titulo (a ação em poucas palavras), data (AAAA-MM-DD, se houver prazo), hora (HH:MM, se houver), origem (quem enviou), conta ("empresa"), notas (resumo curto), status ("nova"), link (endereço do e-mail no Gmail, se disponível) e assunto (assunto do e-mail). Não repita ações já registradas. Não copie senhas nem códigos de acesso. Só me avise se houver falha. Quando terminar, me mostre o link da planilha.`;
+let inst = {step:0, token:null, email:'', sheetId:'', scriptId:'', url:'', key:'', err:'', hint:'', busy:false, prog:[], prompt:INST_PROMPT};
+try { const r0 = JSON.parse(localStorage.getItem(INST_KEY) || 'null'); if (r0 && r0.scriptId && r0.url && r0.key) Object.assign(inst, {scriptId:r0.scriptId, url:r0.url, key:r0.key, email:r0.email || '', sheetId:r0.sheetId || '', step:4}); } catch (e) {}
+function instSave() { try { localStorage.setItem(INST_KEY, JSON.stringify({scriptId:inst.scriptId, url:inst.url, key:inst.key, email:inst.email, sheetId:inst.sheetId})); } catch (e) {} }
+function instClear() { try { localStorage.removeItem(INST_KEY); } catch (e) {} }
+function instOpen() {
+  if (duet.url && duetValid(duet.url) && !inst.scriptId) { toast('A Caixa do Duet já está conectada.'); return; }
+  inst.err = ''; inst.hint = ''; inst.busy = false;
+  if (!inst.scriptId) inst.step = 0;
+  $('#inst').hidden = false; instRender();
+}
+function instClose() { $('#inst').hidden = true; }
+function instId(s) { const m = String(s).match(/\/d\/([\w-]{20,})/) || String(s).match(/^([\w-]{20,})$/); return m ? m[1] : ''; }
+async function instApi(url, method, body) {
+  const r = await fetch(url, {method:method || 'GET', headers:{Authorization:'Bearer ' + inst.token, 'Content-Type':'application/json'}, body:body ? JSON.stringify(body) : undefined});
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok) { const e = new Error((j && j.error && (j.error.message || j.error.status)) || t.slice(0, 200)); e.status = r.status; throw e; }
+  return j;
+}
+function instExplain(e) {
+  const m = String((e && e.message) || e);
+  if (/not enabled the Apps Script API|usersettings/i.test(m)) return {err:'Falta ligar uma chave na sua conta Google (só uma vez).', hint:'apiOff'};
+  if (/ANYONE access has been disabled|domain administrator/i.test(m)) return {err:'Esta conta é gerenciada por uma empresa que bloqueia esse recurso. Use o seu Gmail pessoal.', hint:''};
+  if (e && (e.status === 404 || e.status === 403)) return {err:'Não consegui acessar essa planilha. Confira se o link é da planilha criada pelo Duet, no mesmo Gmail em que você entrou.', hint:''};
+  return {err:'Algo deu errado: ' + m.slice(0, 140), hint:''};
+}
+function instRender() {
+  const b = $('#instBox'); if (!b) return;
+  const st = inst.step, n = k => `<div class="inst-step-n">PASSO ${k} DE 5</div>`;
+  const err = inst.err ? `<div class="inst-err">${esc(inst.err)}${inst.hint === 'apiOff' ? `<br>1. Abra <a href="https://script.google.com/home/usersettings${inst.email ? '?authuser=' + encodeURIComponent(inst.email) : ''}" target="_blank" rel="noopener noreferrer">script.google.com/home/usersettings</a>.<br>2. Toque na linha "Google Apps Script API" até ficar Ativado.<br>3. Espere 1 minuto e toque em Tentar de novo.` : ''}</div>` : '';
+  let h = '';
+  if (st === 0) h = `<h2>Conectar a Caixa do Duet</h2>
+    <p>Em poucos passos o TaskList faz a instalação por você. Você só precisa do seu <b>Gmail pessoal</b> (contas de empresa costumam bloquear este recurso).</p>
+    <ol><li>Você pede ao Duet para criar a planilha e a rotina de e-mails.</li><li>Entra com o Gmail pessoal e cola o link da planilha.</li><li>O TaskList cria sozinho o script que liga a planilha ao app.</li><li>Você autoriza uma vez e pronto: as tarefas dos e-mails chegam sozinhas.</li></ol>
+    <div class="inst-note">Nada passa por terceiros: o login é feito direto no Google e nenhuma senha é guardada. Você pode personalizar o pedido do Duet (horários, regras) no passo 1.</div>
+    <div class="m-actions"><button class="btn ghost sm" type="button" data-icmd="close">Agora não</button><button class="btn primary sm" type="button" data-icmd="next">Começar</button></div>`;
+  else if (st === 1) h = `${n(1)}<h2>Peça a planilha ao Duet</h2>
+    <p>Copie o pedido abaixo e envie ao seu Claude Duet. Ele cria a planilha e a rotina de leitura de e-mails.</p>
+    <textarea id="instPrompt" aria-label="Pedido para o Duet">${esc(inst.prompt)}</textarea>
+    <div class="inst-note">Você pode editar o texto (horários, contas, regras) antes de copiar. Só não mude os <b>nomes das colunas</b>, o TaskList depende deles.</div>
+    <div class="m-actions"><button class="btn ghost sm" type="button" data-icmd="copy">Copiar pedido</button><button class="btn primary sm" type="button" data-icmd="next">Já criei a planilha</button></div>`;
+  else if (st === 2) h = `${n(2)}<h2>Entre com o Gmail pessoal</h2>
+    <p>Use o mesmo Gmail onde o Duet criou a planilha. O Google vai mostrar "app não verificado": toque em <b>Avançado</b> e depois em <b>Continuar</b>, e marque todas as permissões.</p>
+    ${err}${inst.email ? `<p class="inst-ok">Conta: ${esc(inst.email)}</p>` : ''}
+    <div class="m-actions"><button class="btn ghost sm" type="button" data-icmd="back">Voltar</button><button class="btn primary sm" type="button" data-icmd="login">Entrar com Google</button></div>`;
+  else if (st === 3) h = `${n(3)}<h2>Cole o link da planilha</h2>
+    <p>Abra a "Caixa do Duet" no Google Drive e copie o endereço da barra do navegador (ou o link que o Duet mostrou).</p>
+    <input id="instSheet" type="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/...">
+    ${err}${inst.prog.length ? `<ul class="inst-prog">${inst.prog.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <div class="m-actions"><button class="btn ghost sm" type="button" data-icmd="back">Voltar</button><button class="btn primary sm" type="button" data-icmd="install" ${inst.busy ? 'disabled' : ''}>${inst.err ? 'Tentar de novo' : 'Instalar'}</button></div>`;
+  else if (st === 4) h = `${n(4)}<h2>Autorize uma vez</h2>
+    <p>O script foi criado. Falta você permitir que ele leia a sua planilha. É só uma vez:</p>
+    <ol><li>Toque em <b>Abrir o script</b>.</li><li>No topo, ao lado de Executar, escolha <b>doGet</b> e toque em <b>Executar</b>.</li><li>Toque em <b>Revisar permissões</b>, escolha sua conta, <b>Avançado</b>, <b>Continuar</b> e <b>Permitir</b>.</li><li>Volte aqui e toque em <b>Conectar</b>.</li></ol>
+    ${err}
+    <div class="m-actions"><a class="btn ghost sm" href="https://script.google.com/d/${esc(inst.scriptId)}/edit${inst.email ? '?authuser=' + encodeURIComponent(inst.email) : ''}" target="_blank" rel="noopener noreferrer" data-icmd="opened">Abrir o script</a><button class="btn primary sm" type="button" data-icmd="connect" ${inst.busy ? 'disabled' : ''}>Conectar</button></div>`;
+  else h = `${n(5)}<h2>Tudo pronto</h2>
+    <p>A Caixa do Duet está conectada. Quando o Duet anotar uma tarefa nova na planilha, ela aparece aqui sozinha.</p>
+    <div class="inst-note">Para mudar a rotina de e-mails (horários, regras), peça ao Duet. Se quiser um pedido personalizado, descreva o que precisa e peça para manter as mesmas colunas da planilha.</div>
+    <div class="m-actions"><button class="btn primary sm" type="button" data-icmd="close">Concluir</button></div>`;
+  b.innerHTML = h;
+}
+function instLoadGis() {
+  return new Promise((res, rej) => {
+    if (window.google && google.accounts && google.accounts.oauth2) return res();
+    const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = () => res(); sc.onerror = () => rej(new Error('Não consegui carregar o login do Google. Verifique a internet.'));
+    document.head.appendChild(sc);
+  });
+}
+async function instLogin() {
+  inst.err = ''; instRender();
+  try { await instLoadGis(); } catch (e) { inst.err = e.message; instRender(); return; }
+  const tc = google.accounts.oauth2.initTokenClient({client_id:INST_CLIENT, scope:INST_SCOPES,
+    callback: async r => {
+      if (r.error) { inst.err = r.error === 'access_denied' ? 'Você não permitiu o acesso. Tente de novo e marque todas as permissões.' : 'Login não concluído (' + r.error + ').'; instRender(); return; }
+      inst.token = r.access_token;
+      try {
+        const a = await instApi('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
+        inst.email = a.user.emailAddress; const dom = inst.email.split('@')[1] || '';
+        if (!/^(gmail|googlemail)\.com$/i.test(dom)) { inst.token = null; inst.err = 'A conta ' + inst.email + ' é de uma empresa. Use o seu Gmail pessoal (sair desta conta e entrar com outra).'; inst.email = ''; instRender(); return; }
+      } catch (e) { const x = instExplain(e); inst.err = x.err; inst.hint = x.hint; instRender(); return; }
+      inst.step = 3; inst.err = ''; inst.hint = ''; inst.prog = []; instRender();
+    },
+    error_callback: e => { inst.err = 'A janela de login foi fechada ou bloqueada. Permita pop-ups e tente de novo.'; instRender(); }});
+  tc.requestAccessToken({prompt:'consent'});
+}
+async function instInstall() {
+  const sid = instId(($('#instSheet') || {}).value || '');
+  if (!sid) { inst.err = 'Cole o link da planilha (começa com docs.google.com/spreadsheets).'; inst.hint = ''; instRender(); return; }
+  inst.busy = true; inst.err = ''; inst.hint = ''; inst.prog = []; instRender();
+  const step = t => { inst.prog.push(t); instRender(); };
+  try {
+    const sh = await instApi('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '?fields=properties.title');
+    step('Planilha encontrada: ' + sh.properties.title);
+    inst.sheetId = sid;
+    const a = new Uint8Array(16); crypto.getRandomValues(a); inst.key = [...a].map(x => x.toString(16).padStart(2, '0')).join('');
+    const pr = await instApi('https://script.googleapis.com/v1/projects', 'POST', {title:'Caixa do Duet TaskList', parentId:sid});
+    inst.scriptId = pr.scriptId; step('Script criado');
+    await instApi('https://script.googleapis.com/v1/projects/' + inst.scriptId + '/content', 'PUT', {files:[{name:'Code', type:'SERVER_JS', source:INST_CODE.replace(/__KEY__/g, inst.key)}, {name:'appsscript', type:'JSON', source:JSON.stringify(INST_MANIFEST)}]});
+    step('Código enviado');
+    const v = await instApi('https://script.googleapis.com/v1/projects/' + inst.scriptId + '/versions', 'POST', {description:'Instalacao automatica'});
+    const d = await instApi('https://script.googleapis.com/v1/projects/' + inst.scriptId + '/deployments', 'POST', {versionNumber:v.versionNumber, manifestFileName:'appsscript', description:'TaskList'});
+    const ep = (d.entryPoints || []).find(x => x.webApp); const base = ep && ep.webApp && ep.webApp.url;
+    if (!base) throw new Error('O Google não devolveu o endereço do aplicativo.');
+    inst.url = base; step('Aplicativo publicado');
+    instSave(); inst.busy = false; inst.step = 4; inst.prog = []; instRender();
+  } catch (e) { const x = instExplain(e); inst.err = x.err; inst.hint = x.hint; inst.busy = false; instRender(); }
+}
+async function instConnect() {
+  inst.busy = true; inst.err = ''; instRender();
+  const full = inst.url + '?k=' + inst.key;
+  try {
+    const r = await fetch(full, {cache:'no-store'}); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+    if (!(j && j.ok)) throw new Error('nao-json');
+    duet = {url:full, last:0, total:duet.total || 0, err:''}; duetPersist(); instClear();
+    inst.scriptId = ''; inst.busy = false; inst.step = 5; instRender(); duetRun(true); if (typeof pushRegister === 'function') setTimeout(() => pushRegister(true), 1500);
+  } catch (e) { inst.busy = false; inst.err = 'Ainda falta autorizar o script. Abra o script, escolha doGet, toque em Executar e permita. Depois toque em Conectar de novo.'; instRender(); }
+}
+$('#inst').addEventListener('click', async e => {
+  if (e.target.id === 'inst') { instClose(); return; }
+  const b = e.target.closest('[data-icmd]'); if (!b) return;
+  const c = b.dataset.icmd;
+  if (c === 'close') instClose();
+  else if (c === 'next') { if (inst.step === 1) { const ta = $('#instPrompt'); if (ta) inst.prompt = ta.value; } inst.step = Math.min(4, inst.step + 1); inst.err = ''; instRender(); }
+  else if (c === 'back') { inst.step = Math.max(0, inst.step - 1); inst.err = ''; instRender(); }
+  else if (c === 'copy') { const ta = $('#instPrompt'); if (ta) inst.prompt = ta.value; copyText(inst.prompt).then(ok => toast(ok ? 'Pedido copiado. Cole no Claude Duet.' : 'Não consegui copiar. Selecione o texto e copie.')); }
+  else if (c === 'login') instLogin();
+  else if (c === 'install') instInstall();
+  else if (c === 'connect') instConnect();
+});
 
 /* ---------- Início ---------- */
 (function start() {
