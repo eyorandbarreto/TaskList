@@ -2,7 +2,7 @@
    Versão 2.8.6 - 13/12/2026
    Guarda o app no aparelho para funcionar offline e trata os cliques nas notificações. */
 
-const CACHE = 'lista-v2.9.1';
+const CACHE = 'lista-v2.10.0';
 const SHELL = ['./', './index.html', './manifest.json', './firebase-config.js', './lib-xlsx.js', './lib-mammoth.js', './icon-192.png', './icon-512.png', './badge-96.png'];
 
 self.addEventListener('install', event => {

@@ -748,6 +748,25 @@ html[data-dark="1"] .sub-card{box-shadow:none}
 html[data-dark="1"] .dchip{background:#2A2A2C;border-color:#3A3A3C;color:#fff}
 html[data-dark="1"] .dchip[aria-pressed="true"]{background:#2F6BA3;border-color:#2F6BA3}
 html[data-dark="1"] .lcard{background:#1C1C1E}
+/* v2.10.0: celular mais limpo */
+.m-lupa{display:none;position:relative}
+.lp-dot{position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:50%;background:#5ECD7E;border:2px solid var(--white)}
+.sumstrip{margin-top:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sumstrip button{border:none;background:var(--white);border-radius:14px;padding:10px 4px;text-align:center;color:var(--navy);font-family:inherit;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.sumstrip b{display:block;font-size:calc(21px * var(--fs,1));font-weight:700;line-height:1.1}
+.sumstrip span{display:block;margin-top:2px;font-size:calc(11.5px * var(--fs,1));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sumstrip button.late b{color:#A32D2D}
+.sumstrip button[aria-pressed="true"]{background:#1E4847;color:#fff}
+.sumstrip button[aria-pressed="true"] span,.sumstrip button[aria-pressed="true"].late b{color:#fff}
+html[data-dark="1"] .sumstrip button{background:#2A2A2C;color:#fff}
+html[data-dark="1"] .sumstrip button.late b{color:#FF8A80}
+@media (max-width:899px){
+  body.m-clean .m-lupa{display:flex}
+  body.m-clean #nextBtn{display:none!important}
+  body.m-clean:not(.fopen) #searchWrap,body.m-clean:not(.fopen) .dfil,body.m-clean:not(.fopen) .tf-head,body.m-clean:not(.fopen) .tagbar{display:none}
+  .syn-pill:not(.bad){font-size:0;gap:0;padding:8px 11px}
+  .syn-pill .sd{width:9px;height:9px}
+}
 </style>
 </head>
 <body>
@@ -783,6 +802,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
         <button class="pill syn-pill" id="synPill" type="button" hidden></button>
       </div>
       <button class="arrow" id="nextBtn" type="button" aria-label="Próximo"><span data-icon="chR"></span></button>
+      <button class="arrow m-lupa" id="lupaBtn" type="button" aria-label="Buscar e filtrar" aria-expanded="false"></button>
       <div class="d-actions"><button class="d-btn" type="button" id="deskAdd" aria-label="Nova tarefa" title="Nova tarefa (N)"><span data-icon="plus"></span></button><button class="d-btn mic" type="button" id="deskMic" aria-label="Nova tarefa por voz" title="Falar (M)"><span data-icon="mic"></span></button></div>
     </header>
     <div id="progress"></div>
@@ -921,7 +941,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.9.1';
+const VERSION = '2.10.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1438,7 +1458,7 @@ function addFromText(text, opts = {}) {
 }
 
 /* ---------- Estado de interface ---------- */
-const ui = {view:'todas', dfil:'todas', subSel:null, subOpen:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false, detHide:false};
+const ui = {view:'todas', dfil:'todas', fopen:false, subSel:null, subOpen:null, sel:null, q:'', open:{}, deferredPrompt:null, tf:[], seg:'', day:0, treeOpen:false, tagPickOpen:false, detHide:false};
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isMobile = () => matchMedia('(max-width: 899px)').matches;
@@ -1470,7 +1490,7 @@ function groupsFor(view) {
   const dOn = view === 'todas' && !ui.q && ui.dfil !== 'todas' && !isBoard();
   if (!ui.tf.length && !segOn && !dOn) return gs;
   if (dOn) {
-    const keep = {hoje:['late', 'today'], amanha:['tomorrow'], d7:['late', 'today', 'tomorrow', 'next'], sem:['nodate']}[ui.dfil] || [];
+    const keep = {late:['late'], hoje:['late', 'today'], amanha:['tomorrow'], d7:['late', 'today', 'tomorrow', 'next'], sem:['nodate']}[ui.dfil] || [];
     gs = gs.filter(g => keep.includes(g.k));
     if (ui.dfil === 'd7') gs = gs.map(g => g.k === 'next' ? Object.assign({}, g, {tasks:g.tasks.filter(t => t.date <= addDays(today(), 7))}) : g);
   }
@@ -1593,6 +1613,9 @@ function renderHeader() {
   $('#quickWrap').hidden = bare; $('#searchWrap').hidden = bare && !ui.q;
   document.body.classList.toggle('view-bare', bare && !ui.q);
   document.body.classList.toggle("is-board", isBoard());
+  document.body.classList.toggle('m-clean', isMobile() && ui.view === 'todas' && !ui.q);
+  document.body.classList.toggle('fopen', !!ui.fopen);
+  lupaRender();
 }
 function stepView(dir) {
   if (ui.view === 'hoje') { ui.day += dir; renderHeader(); renderContent(); window.scrollTo(0, 0); return; }
@@ -1603,8 +1626,21 @@ function stepView(dir) {
   }
 }
 // Cartão escuro de resumo
+function stripHTML() {
+  const cc = counts();
+  const C = [['todas', 'em aberto', cc.all, ''], ['late', 'atrasadas', cc.late, cc.late ? 'late' : ''], ['hoje', 'hoje', cc.today, ''], ['d7', '7 dias', cc.week, '']];
+  return `<section class="sumstrip" aria-label="Resumo">${C.map(([k, n, v, c]) => `<button type="button" class="${c}" data-dfil="${k}" aria-pressed="${ui.dfil === k}"><b>${v}</b><span>${n}</span></button>`).join('')}</section>`;
+}
+function lupaRender() {
+  const b = $('#lupaBtn'); if (!b) return;
+  const fil = ui.dfil !== 'todas' || ui.seg || ui.tf.length;
+  b.innerHTML = (ui.fopen ? I.x : I.search) + (fil && !ui.fopen ? '<i class="lp-dot"></i>' : '');
+  b.setAttribute('aria-label', ui.fopen ? 'Fechar busca e filtros' : 'Buscar e filtrar');
+  b.setAttribute('aria-expanded', ui.fopen ? 'true' : 'false');
+}
 function summaryHTML() {
   if (ui.q || ui.view === 'ajustes' || ui.view === 'concluidas' || ui.view === 'listas') return '';
+  if (ui.view === 'todas' && isMobile()) return stripHTML();
   const t0 = today(), t7 = addDays(t0, 6);
   const segOn = ui.seg && (ui.view === 'hoje' || ui.view === 'semana');
   const pass = t => passTags(t) && (!segOn || t.listId === ui.seg);
@@ -2670,7 +2706,8 @@ document.addEventListener('click', e => {
   const sg = e.target.closest('[data-seg]');
   if (sg) { ui.seg = sg.dataset.seg; renderHeader(); renderContent(); return; }
   const dfb = e.target.closest('[data-dfil]');
-  if (dfb) { ui.dfil = dfb.dataset.dfil; renderHeader(); renderContent(); return; }
+  if (dfb) { const k = dfb.dataset.dfil; ui.dfil = (ui.dfil === k && k !== 'todas') ? 'todas' : k; renderHeader(); renderContent(); return; }
+  if (e.target.closest('#lupaBtn')) { ui.fopen = !ui.fopen; renderHeader(); return; }
   if (e.target.closest('[data-today]')) { ui.day = 0; renderHeader(); renderContent(); return; }
   const tf = e.target.closest('[data-tagf]');
   if (tf) {
