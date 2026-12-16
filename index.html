@@ -905,7 +905,7 @@ html[data-dark="1"] .lcard{background:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.8.9';
+const VERSION = '2.8.10';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -2455,7 +2455,7 @@ function settingsHTML() {
       <h2>Notificações</h2>
       <p>Lembretes de cada tarefa com hora marcada e um resumo do dia. Lembretes com hora saem com o app aberto ou em segundo plano. As tarefas novas da Caixa do Duet chegam como aviso mesmo com o app fechado.</p>
       <div class="row"><span>Permissão</span>${permTxt}</div>
-      <div class="row"><span>Aviso com app fechado</span><span id="pushSt" style="text-align:right">${esc(pushStatusText())}</span></div>
+      <div class="row"><span>Aviso com app fechado</span><span id="pushSt" class="${pushState().ok ? 'status-ok' : 'status-bad'}" style="text-align:right;font-weight:700">${esc(pushStatusText())}</span></div>
       <div class="row"><label for="sNotify">Receber notificações</label><input class="switch" id="sNotify" type="checkbox" data-s-set="notify" ${s.notify ? 'checked' : ''}></div>
       <div class="row"><label for="sRem">Lembrete padrão</label><select id="sRem" data-s-set="reminderMin">${REMIND_OPTS.map(([v, n]) => `<option value="${v}" ${s.reminderMin === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="row"><label for="sSum">Resumo diário</label><input class="switch" id="sSum" type="checkbox" data-s-set="summary" ${s.summary ? 'checked' : ''}></div>
@@ -2463,7 +2463,7 @@ function settingsHTML() {
       <div class="btns">
         ${sup && perm === 'default' ? '<button class="btn primary sm" type="button" data-cmd="notif">Ativar notificações</button>' : ''}
         <button class="btn ghost sm" type="button" data-cmd="testnotif">Enviar notificação de teste</button>
-        <button class="btn ghost sm" type="button" data-cmd="pushnow">Registrar aviso</button>
+        ${pushState().ok ? '' : '<button class="btn ghost sm" type="button" data-cmd="pushnow">Registrar aviso</button>'}
       </div>
     </section>
     <section class="card">
@@ -3566,8 +3566,13 @@ function pushSet(o) {
 }
 function pushStatusText() {
   const st = pushState();
-  if (st.ok && st.at) { const d = new Date(st.at); return 'Registrado às ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  if (st.ok && st.at) return 'Ativo';
   return st.msg || 'Ainda não registrado';
+}
+function pushAuto() {
+  const st = pushState();
+  if (st.ok && st.at && st.url === duet.url) { if (Date.now() - st.at > 6 * 3600000) pushRegister(); return; }
+  if (Date.now() - (st.chk || 0) > 10 * 60000) pushRegister();
 }
 async function pushRegister(force) {
   const cfg = window.FIREBASE_CONFIG || {};
@@ -3592,15 +3597,15 @@ async function pushRegister(force) {
     etapa = 'planilha';
     const r = await fetch(duet.url + '&t=' + encodeURIComponent(tok), {cache:'no-store'});
     const j = await r.json();
-    if (j && j.ok && j.reg) pushSet({ok:true, at:Date.now(), url:duet.url, msg:''});
-    else if (j && j.ok) pushSet({ok:false, msg:'Script antigo: publique a nova versão'});
+    if (j && j.ok) pushSet({ok:true, at:Date.now(), url:duet.url, msg:''});
     else pushSet({ok:false, msg:'Script recusou' + (j && j.erro ? ' (' + j.erro + ')' : '')});
   } catch (e) {
     pushSet({ok:false, msg:('Falha em ' + etapa + ': ' + String((e && (e.code || e.message)) || e)).slice(0, 110)});
   }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pushClear(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { pushClear(); pushAuto(); } });
 window.addEventListener('focus', pushClear);
+setInterval(() => { if (!document.hidden) pushAuto(); }, 15 * 60000);
 setTimeout(() => { pushClear(); pushRegister(); }, 6000);
 
 /* ---------- Início ---------- */
