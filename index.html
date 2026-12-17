@@ -570,7 +570,7 @@ html[data-fs="xl"]{--fs:1.3}
 .sub-bar{height:8px;border-radius:999px;background:var(--seg);margin:0 0 10px;overflow:hidden}
 .sub-bar i{display:block;height:100%;background:var(--green);border-radius:999px;transition:width .3s}
 .sub-cards{display:flex;flex-direction:column;gap:8px}
-.sub-card{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:14px;padding:10px 6px 10px 12px;border:2px solid transparent}
+.sub-card{position:relative;display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:14px;padding:10px 6px 10px 12px;border:2px solid transparent}
 .sub-card.sel{border-color:var(--deep);background:var(--white)}
 .sub-card .ck{flex:none;width:26px;height:26px;margin:8px 0 0;accent-color:var(--green)}
 .sc-main{flex:1;min-width:0}
@@ -932,7 +932,7 @@ html[data-dark="1"] .unr{border-color:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.11.1';
+const VERSION = '2.12.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1462,7 +1462,7 @@ const isBoard = () => !isMobile() && !ui.q && (ui.view === 'todas' || ui.view.st
 // Subtarefas com data aparecem como linhas próprias em Hoje, Semana e nos filtros (herdam as etiquetas da tarefa)
 function subAsTask(t, x) {
   return {id:t.id, sid:x.id, isSub:true, parent:t, title:x.text, notes:'', listId:t.listId, date:x.date, time:x.time || '', reminderMin:x.reminderMin == null ? -1 : x.reminderMin,
-    priority:t.priority, recur:'none', recurDay:0, subtasks:[], tags:t.tags, attachments:[], done:!!(x.done || t.done), doneAt:x.doneAt || t.doneAt || 0, createdAt:t.createdAt, snoozeUntil:0, notifiedFor:''};
+    unread:!!x.unread, priority:t.priority, recur:'none', recurDay:0, subtasks:[], tags:t.tags, attachments:[], done:!!(x.done || t.done), doneAt:x.doneAt || t.doneAt || 0, createdAt:t.createdAt, snoozeUntil:0, notifiedFor:''};
 }
 function allItems() {
   const out = db.tasks.slice();
@@ -1703,8 +1703,12 @@ function initials(name) {
   return s.toUpperCase();
 }
 
-function unrDot(t) { return t.unread && !t.done && !t.isSub ? '<i class="unr" role="img" aria-label="Nova do Duet, não lida"></i>' : ''; }
-function unreadCount() { return db.tasks.filter(t => t.unread && !t.done).length; }
+function unrDot(t) {
+  const u = t.isSub ? !!t.unread : (t.unread || (t.subtasks || []).some(x => x.unread && !x.done));
+  return u && !t.done ? '<i class="unr" role="img" aria-label="Nova do Duet, não lida"></i>' : '';
+}
+function unreadCount() { return db.tasks.reduce((n, t) => n + (t.done ? 0 : (t.unread ? 1 : 0) + t.subtasks.filter(x => x.unread && !x.done).length), 0); }
+function markSubRead(t, x) { if (t && x && x.unread) { x.unread = false; touch(t); save(); badgeSync(); } }
 function badgeSync() {
   const n = unreadCount();
   try { if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {}); else if (n === 0 && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {}
@@ -2166,7 +2170,7 @@ function renderDetail(force) {
     if (x.notes) ic.push(`<span class="ic" title="Tem notas">${I.note}</span>`);
     if (na) ic.push(`<span class="ic" title="Anexos">${I.clip}${na}</span>`);
     if (nl) ic.push(`<span class="ic" title="Links">${I.link}${nl}</span>`);
-    return `<div class="sub-card ${x.done ? 'done' : ''}" data-sid="${x.id}">
+    return `<div class="sub-card ${x.done ? 'done' : ''}" data-sid="${x.id}">${x.unread && !x.done ? '<i class="unr" role="img" aria-label="Nova do Duet, não lida"></i>' : ''}
       <input class="ck" type="checkbox" data-s="toggle" data-i="${i}" ${x.done ? 'checked' : ''} aria-label="Concluir subtarefa">
       <button class="sc-open" type="button" data-subopen="${x.id}" aria-label="Abrir subtarefa ${esc(x.text)}">
         <span class="sc-t">${esc(x.text || 'Subtarefa sem nome')}</span>
@@ -2221,7 +2225,7 @@ function renderDetail(force) {
 function measureBar() { const b = document.querySelector('#detail > .d-bar'); document.documentElement.style.setProperty('--dbar', (b && b.offsetHeight ? b.offsetHeight : 110) + 'px'); }
 window.addEventListener('resize', measureBar);
 function autosize(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
-function openDetail(id, sid) { { const t0 = find(id); if (t0 && t0.unread) { t0.unread = false; touch(t0); save(); badgeSync(); } } ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; ui.dirtyList = false; renderContent(); renderDetail(true); setTimeout(() => { const d = $('#detail'); if (!d.classList.contains('inline')) { if ($('#dScroll')) $('#dScroll').scrollTop = 0; return; } const tgt = sid ? d.querySelector('.sub-card.open') : d; if (tgt) { const top = (sid ? tgt : d).getBoundingClientRect().top; if (sid) revealNode(tgt); else window.scrollBy(0, top - 12); } }, 40); }
+function openDetail(id, sid) { { const t0 = find(id); if (t0 && t0.unread) { t0.unread = false; touch(t0); save(); badgeSync(); } if (t0 && sid) markSubRead(t0, t0.subtasks.find(y => y.id === sid)); } ui.sel = id; ui.subSel = sid || null; ui.subOpen = sid || null; ui.dirtyList = false; renderContent(); renderDetail(true); setTimeout(() => { const d = $('#detail'); if (!d.classList.contains('inline')) { if ($('#dScroll')) $('#dScroll').scrollTop = 0; return; } const tgt = sid ? d.querySelector('.sub-card.open') : d; if (tgt) { const top = (sid ? tgt : d).getBoundingClientRect().top; if (sid) revealNode(tgt); else window.scrollBy(0, top - 12); } }, 40); }
 function closeDetail() { ui.sel = null; ui.subSel = null; ui.subOpen = null; renderContent(); renderDetail(); }
 
 /* ---------- Ações ---------- */
@@ -2245,7 +2249,7 @@ function toggleTask(id, silent) {
 }
 function toggleSub(id, sid) {
   const t = find(id), x = t && t.subtasks.find(y => y.id === sid); if (!x) return;
-  x.done = !x.done; x.doneAt = x.done ? Date.now() : 0; touch(t); save(); render(); renderDetail(true);
+  x.done = !x.done; x.doneAt = x.done ? Date.now() : 0; x.unread = false; touch(t); save(); render(); renderDetail(true);
 }
 function nextOccurrence(t) {
   const step = s => {
@@ -2941,7 +2945,7 @@ detail.addEventListener('click', e => {
   if (trm) { t.tags = t.tags.filter(x => x !== trm.dataset.tagrm); touch(t); save(); renderNav(); renderHeader(); renderContent(); renderDetail(true); return; }
   if (lpFired) { lpFired = false; return; }
   const so = e.target.closest('[data-subopen]');
-  if (so) { const id = so.dataset.subopen; ui.subOpen = ui.subOpen === id ? null : id; ui.subSel = id; renderDetail(true); setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 30); return; }
+  if (so) { const id = so.dataset.subopen; ui.subOpen = ui.subOpen === id ? null : id; ui.subSel = id; { const tt = find(ui.sel); if (tt) markSubRead(tt, tt.subtasks.find(y => y.id === id)); } renderDetail(true); setTimeout(() => revealNode(detail.querySelector('.sub-card.open')), 30); return; }
   const ld = e.target.closest('[data-lnkdel]');
   if (ld) { if (confirm('Remover este link?')) deleteLink(t, ld.dataset.lnkdel); return; }
   const ad = e.target.closest('[data-attdel]');
@@ -3261,6 +3265,7 @@ function duetCardHTML() {
   return `<section class="card"><h2>Caixa do Duet</h2>
     <div class="row"><span>Estado</span><span class="${duet.err ? 'status-bad' : 'status-ok'}" style="font-weight:700">${esc(duetBusy ? 'Verificando...' : duet.err ? duet.err : duet.last ? 'Verificado às ' + hm(duet.last) : 'Conectada')}</span></div>
     <div class="row"><span>Importadas</span><span>${duet.total} ${duet.total === 1 ? 'tarefa' : 'tarefas'}</span></div>
+    ${duet.wait ? `<div class="row"><span>Aguardando a tarefa principal</span><span>${duet.wait} ${duet.wait === 1 ? 'subtarefa' : 'subtarefas'}</span></div>` : ''}
     <div class="btns"><button class="btn primary sm" type="button" data-cmd="duetnow">Importar agora</button><button class="btn ghost sm" type="button" data-cmd="duetoff">Desconectar</button></div>
     <p class="muted-s">O app verifica a caixa ao abrir e a cada 10 minutos enquanto estiver aberto.</p></section>`;
 }
@@ -3274,13 +3279,9 @@ function duetOff() {
   if (!confirm('Desconectar a Caixa do Duet? As tarefas já importadas continuam no app.')) return;
   duet = {url:'', last:0, total:duet.total || 0, err:''}; duetPersist(); renderContent();
 }
-function duetItemToTask(r) {
-  const raw = String(r.id == null ? '' : r.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+const duetClean = v => String(v == null ? '' : v).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+function duetFields(r) {
   const title = String(r.titulo || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  if (!raw) return null;
-  const id = 'dt-' + raw, ex = find(id);
-  if (!ex && !title) return null;
-  if (!ex && (db.trash || []).some(x => x.task && x.task.id === id)) return {skip:1};
   const cta = fold(String(r.conta || '').trim());
   const fl = String(r.lista || '').trim() || (/^(empresa|trabalho)/.test(cta) ? 'Trabalho' : /^pessoal/.test(cta) ? 'Pessoal' : ''), f = fold(fl);
   const list = fl ? db.lists.find(l => fold(l.name) === f || fold(l.name).replace(/\s+/g, '') === f.replace(/\s+/g, '')) : null;
@@ -3293,7 +3294,17 @@ function duetItemToTask(r) {
   let tags = []; try { if (tokens.length) tags = resolveTagTokens(listId, tokens, false).ids || []; } catch (e) {}
   const ori = String(r.origem || '').trim().slice(0, 200), nt = String(r.notas || '').trim().slice(0, 600);
   const notes = [ori ? 'Origem: ' + ori : '', nt].filter(Boolean).join('\n');
-  const link = mailUrl(r.link), subj = String(r.assunto || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return {title, list, listId, date, time, pr, tags, notes, link:mailUrl(r.link), subj:String(r.assunto || '').replace(/\s+/g, ' ').trim().slice(0, 200)};
+}
+// Linha com "pai" preenchido (id de outra linha) vira subtarefa da tarefa dt-<pai>
+function duetPaiOf(r) { const raw = duetClean(r.id), pai = duetClean(r.pai); return pai && pai !== raw ? pai : ''; }
+function duetItemToTask(r) {
+  const raw = duetClean(r.id);
+  if (!raw) return null;
+  const id = 'dt-' + raw, ex = find(id);
+  const f = duetFields(r), {title, list, listId, date, time, pr, tags, notes, link, subj} = f;
+  if (!ex && !title) return null;
+  if (!ex && (db.trash || []).some(x => x.task && x.task.id === id)) return {skip:1};
   if (!ex) {
     const t = makeTask({title, date, time, listId, tags, priority:/^(alta|media|baixa)$/.test(pr) ? pr : 'media'});
     t.id = id; t.notes = notes; t.unread = true; if (link) t.link = link; if (subj) t.mailSubject = subj;
@@ -3313,6 +3324,47 @@ function duetItemToTask(r) {
   if (ch) ex.updatedAt = Date.now();
   return {upd:ex, ch};
 }
+function duetItemToSub(r) {
+  const raw = duetClean(r.id), pai = duetPaiOf(r);
+  if (!raw || !pai) return null;
+  const sid = 'dt-' + raw, pid = 'dt-' + pai;
+  if ((db.trash || []).some(x => x.task && x.task.id === pid)) return {skip:1};
+  const parent = find(pid);
+  if (!parent) return {wait:1};
+  const f = duetFields(r);
+  const addLink = x => { if (f.link && !(x.links || []).some(l => l.url === f.link)) { x.links = x.links || []; x.links.push({id:'l-' + uid(), url:f.link, host:'mail.google.com'}); return true; } return false; };
+  let x = parent.subtasks.find(y => y.id === sid);
+  if (x) {
+    let ch = false;
+    const set = (k, v) => { if (x[k] !== v) { x[k] = v; ch = true; } };
+    if (f.title) set('text', f.title);
+    if (f.date) set('date', f.date);
+    if (f.time) set('time', f.time);
+    if (f.notes) set('notes', f.notes);
+    if (addLink(x)) ch = true;
+    if (ch) touch(parent);
+    return {updSub:x, parent, ch};
+  }
+  const solta = find(sid);
+  if (!f.title && !solta) return null;
+  x = newSub(f.title || (solta && solta.title) || ''); x.id = sid;
+  x.date = f.date; x.time = f.time; x.notes = f.notes; x.unread = true;
+  addLink(x);
+  if (solta) {
+    // ja existia como tarefa solta: move para dentro da pai, sem duplicar
+    if (!f.title) x.text = solta.title;
+    if (!x.date) x.date = solta.date || '';
+    if (!x.time) x.time = solta.time || '';
+    if (!x.notes) x.notes = solta.notes || '';
+    if (solta.link && !x.links.some(l => l.url === mailUrl(solta.link))) { const u = mailUrl(solta.link); if (u) x.links.push({id:'l-' + uid(), url:u, host:'mail.google.com'}); }
+    x.done = !!solta.done; x.doneAt = solta.doneAt || 0; x.unread = !!solta.unread && !solta.done;
+    if (solta.reminderMin != null && solta.reminderMin >= 0 && x.date) x.reminderMin = solta.reminderMin;
+    db.tasks = db.tasks.filter(t => t !== solta);
+    if (ui.sel === solta.id) { ui.sel = null; ui.subSel = null; ui.subOpen = null; }
+  }
+  parent.subtasks.push(x); touch(parent);
+  return {madeSub:x, parent, moved:!!solta};
+}
 async function duetRun(manual) {
   if (!duet.url || duetBusy || !duetValid(duet.url)) return;
   if (!navigator.onLine) { if (manual) toast('Sem internet. Tente de novo quando voltar.'); return; }
@@ -3321,19 +3373,34 @@ async function duetRun(manual) {
     const r = await fetch(duet.url, {cache:'no-store'});
     const j = await r.json();
     if (!j || !j.ok) throw new Error(j && j.erro === 'chave' ? 'Chave incorreta. Confira o endereço.' : 'A planilha não respondeu.');
-    const done = [], made = [], upd = [];
-    (j.itens || []).slice(0, 50).forEach(it => {
+    const done = [], made = [], upd = [], subs = [], movedN = [];
+    let wait = 0;
+    const items = (j.itens || []).slice(0, 50);
+    // primeiro as linhas sem pai, para a pai existir quando a subtarefa chegar
+    items.filter(it => !duetPaiOf(it)).concat(items.filter(it => duetPaiOf(it))).forEach(it => {
+      if (duetPaiOf(it)) {
+        const rs = duetItemToSub(it); if (rs === null) return;
+        if (rs.wait) { wait++; return; }
+        if (rs.madeSub) { subs.push(rs); if (rs.moved) movedN.push(rs); }
+        else if (rs.updSub && rs.ch) upd.push(rs.parent);
+        done.push(String(it.id)); return;
+      }
       const res = duetItemToTask(it); if (res === null) return;
       if (res.made) { db.tasks.push(res.made); made.push(res.made); }
       else if (res.upd && res.ch) upd.push(res.upd);
       done.push(String(it.id));
     });
-    if (made.length || upd.length) { save(); render(); }
+    if (made.length || upd.length || subs.length) { save(); render(); }
     if (done.length) { const u = new URL(duet.url); u.searchParams.set('feito', done.join(',')); await fetch(u.toString(), {cache:'no-store'}).catch(() => {}); }
-    duet.total += made.length; duet.last = Date.now(); duet.err = ''; duetPersist();
-    if (made.length) toast(made.length === 1 ? 'Nova tarefa do Duet: ' + made[0].title : made.length + ' novas tarefas do Duet');
+    duet.total += made.length + subs.length; duet.last = Date.now(); duet.err = ''; duet.wait = wait; duetPersist();
+    const nS = subs.length, plS = n => n + (n === 1 ? ' subtarefa' : ' subtarefas');
+    if (made.length || nS) {
+      const a = made.length ? (made.length === 1 ? 'Nova tarefa do Duet: ' + made[0].title : made.length + ' novas tarefas do Duet') : '';
+      const b = nS ? (nS === 1 ? 'Nova subtarefa em ' + subs[0].parent.title : plS(nS) + ' novas do Duet') : '';
+      toast([a, b].filter(Boolean).join(' - '));
+    }
     else if (upd.length) toast(upd.length === 1 ? 'Tarefa atualizada pelo Duet: ' + upd[0].title : upd.length + ' tarefas atualizadas pelo Duet');
-    else if (manual) toast('Nada novo na Caixa do Duet');
+    else if (manual) toast(wait ? plS(wait) + ' aguardando a tarefa principal' : 'Nada novo na Caixa do Duet');
   } catch (e) {
     duet.err = /Chave|planilha/.test(String(e && e.message)) ? e.message : 'Não consegui ler a caixa. Confira o endereço e a publicação do script.'; duetPersist();
     if (manual) toast(duet.err);
@@ -3674,11 +3741,11 @@ const INST_SCOPES = ['https://www.googleapis.com/auth/script.projects','https://
 const INST_CODE = "// Caixa do Duet - TaskList (instalada automaticamente).\nvar CHAVE = '__KEY__';\nvar ALIAS = {codigo_email: 'id', prazo: 'data'};\nfunction canon(h) { h = String(h).trim().toLowerCase(); return ALIAS[h] || h; }\n\nfunction doGet(e) {\n  var p = (e && e.parameter) || {};\n  if (!CHAVE || p.k !== CHAVE) return out({ok: false, erro: 'chave'});\n  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];\n  var tz = Session.getScriptTimeZone();\n  var vals = sh.getDataRange().getValues();\n  if (vals.length < 2) return out({ok: true, itens: []});\n  var head = vals[0].map(canon);\n  var col = function (n) { return head.indexOf(n); };\n  var iSt = col('status'), iId = col('id');\n  if (iSt < 0 || iId < 0) return out({ok: false, erro: 'cabecalho'});\n  var feito = p.feito ? String(p.feito).split(',') : [];\n  var itens = [];\n  for (var r = 1; r < vals.length; r++) {\n    var row = vals[r], id = String(row[iId]).trim(), st = String(row[iSt]).trim().toLowerCase();\n    if (!id) continue;\n    if (feito.indexOf(id) >= 0 && (st === 'novo' || st === 'nova')) { sh.getRange(r + 1, iSt + 1).setValue('importada'); continue; }\n    if ((st === 'novo' || st === 'nova') && itens.length < 50) {\n      var it = {};\n      head.forEach(function (h, c) {\n        var v = row[c];\n        if (v instanceof Date) v = Utilities.formatDate(v, tz, h === 'hora' ? 'HH:mm' : 'yyyy-MM-dd');\n        it[h] = String(v);\n      });\n      itens.push(it);\n    }\n  }\n  return out({ok: true, itens: itens});\n}\n\nfunction out(o) {\n  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);\n}\n";
 const INST_MANIFEST = {timeZone:'America/Sao_Paulo', dependencies:{}, exceptionLogging:'STACKDRIVER', runtimeVersion:'V8', oauthScopes:['https://www.googleapis.com/auth/spreadsheets'], webapp:{executeAs:'USER_DEPLOYING', access:'ANYONE_ANONYMOUS'}};
 const INST_KEY = 'lista.inst.v1';
-const INST_PROMPT = `Crie, no meu Google Drive pessoal, uma planilha chamada "Caixa do Duet". Na primeira linha da primeira aba, coloque exatamente estes cabeçalhos, um por coluna: id, titulo, data, hora, lista, etiqueta, origem, conta, notas, status, link, assunto. Formate todas as colunas como texto simples.
+const INST_PROMPT = `Crie, no meu Google Drive pessoal, uma planilha chamada "Caixa do Duet". Na primeira linha da primeira aba, coloque exatamente estes cabeçalhos, um por coluna: id, titulo, data, hora, lista, etiqueta, origem, conta, notas, status, link, pai, assunto. Formate todas as colunas como texto simples.
 
 Depois crie uma rotina que roda às 7:52, 11:52 e 16:52 (horário de Brasília), de segunda a sábado, exceto feriados nacionais. Em cada execução, leia apenas e-mails NÃO LIDOS dos últimos 3 dias da minha conta de trabalho. Ignore newsletters, propagandas e notificações automáticas. Crie uma linha somente quando o e-mail trouxer uma ação que eu precise tomar.
 
-Regras para gravar: apenas acrescente linhas, nunca apague nem altere linhas existentes. Preencha id (código único do e-mail), titulo (a ação em poucas palavras), data (AAAA-MM-DD, se houver prazo), hora (HH:MM, se houver), origem (quem enviou), conta ("empresa"), notas (resumo curto), status ("nova"), link (endereço do e-mail no Gmail, se disponível) e assunto (assunto do e-mail). Não repita ações já registradas. Não copie senhas nem códigos de acesso. Só me avise se houver falha. Quando terminar, me mostre o link da planilha.`;
+Regras para gravar: apenas acrescente linhas, nunca apague nem altere linhas existentes. Preencha id (código único do e-mail), titulo (a ação em poucas palavras), data (AAAA-MM-DD, se houver prazo), hora (HH:MM, se houver), origem (quem enviou), conta ("empresa"), notas (resumo curto), status ("nova"), link (endereço do e-mail no Gmail, se disponível), pai (deixe vazio; só preencha com o id de outra linha desta planilha quando o e-mail for um desdobramento de uma tarefa já registrada, e nesse caso use ids no formato idpai-1, idpai-2 e assim por diante) e assunto (assunto do e-mail). Não repita ações já registradas. Não copie senhas nem códigos de acesso. Só me avise se houver falha. Quando terminar, me mostre o link da planilha.`;
 let inst = {step:0, token:null, email:'', sheetId:'', scriptId:'', url:'', key:'', err:'', hint:'', busy:false, prog:[], prompt:INST_PROMPT};
 try { const r0 = JSON.parse(localStorage.getItem(INST_KEY) || 'null'); if (r0 && r0.scriptId && r0.url && r0.key) Object.assign(inst, {scriptId:r0.scriptId, url:r0.url, key:r0.key, email:r0.email || '', sheetId:r0.sheetId || '', step:4}); } catch (e) {}
 function instSave() { try { localStorage.setItem(INST_KEY, JSON.stringify({scriptId:inst.scriptId, url:inst.url, key:inst.key, email:inst.email, sheetId:inst.sheetId})); } catch (e) {} }
