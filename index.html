@@ -890,6 +890,10 @@ html[data-dark="1"] .unr{border-color:#1C1C1E}
   </div>
 </div>
 
+<div class="modal" id="imp" hidden role="dialog" aria-modal="true" aria-labelledby="impTitle">
+  <div class="m-box inst-box" id="impBox"></div>
+</div>
+
 <div class="modal" id="inst" hidden role="dialog" aria-modal="true" aria-labelledby="instTitle">
   <div class="m-box inst-box" id="instBox"></div>
 </div>
@@ -933,7 +937,7 @@ html[data-dark="1"] .unr{border-color:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.12.2';
+const VERSION = '2.13.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -2512,6 +2516,7 @@ function settingsHTML() {
   return `<div class="cards">
     ${window.Sync ? Sync.cardHTML() : ''}
     ${duetCardHTML()}
+    ${impCardHTML()}
     <section class="card">
       <h2>Notificações</h2>
       <p>Lembretes de cada tarefa com hora marcada e um resumo do dia. Lembretes com hora saem com o app aberto ou em segundo plano. As tarefas novas da Caixa do Duet chegam como aviso mesmo com o app fechado.</p>
@@ -2793,6 +2798,7 @@ $('#content').addEventListener('click', e => {
     else if (c === 'duetsave') duetSave();
     else if (c === 'duetnow') duetRun(true);
     else if (c === 'instopen') instOpen();
+    else if (c === 'impopen') impOpen();
     else if (c === 'pushnow') { pushSet({ok:false, msg:'Registrando...'}); pushRegister(true); }
     else if (c === 'duetoff') duetOff();
     else if (c === 'trashrestore') { const t = restoreTrash(b.dataset.tid); if (t) toast('Tarefa restaurada: ' + t.title); }
@@ -3270,6 +3276,84 @@ function duetCardHTML() {
     <div class="btns"><button class="btn primary sm" type="button" data-cmd="duetnow">Importar agora</button><button class="btn ghost sm" type="button" data-cmd="duetoff">Desconectar</button></div>
     <p class="muted-s">O app verifica a caixa ao abrir e a cada 10 minutos enquanto estiver aberto.</p></section>`;
 }
+const IMP_PROMPT = `Você vai montar a minha lista de tarefas a partir dos meus e-mails e da minha agenda.
+
+Período: [ex.: os últimos 2 dias úteis].
+
+Procure somente o que EXIGE UMA AÇÃO MINHA (responder, aprovar, decidir, participar de reunião, enviar algo, ler e dar ciência). Ignore avisos informativos, newsletters, notificações automáticas sem ação e e-mails confidenciais de RH, jurídico e financeiro.
+
+Responda SOMENTE com um bloco de código JSON, sem nenhum texto antes ou depois. É uma lista, e cada item tem estes campos (use "" quando não souber):
+- id: texto curto único e estável, sem espaços (use o ID da mensagem do e-mail, ou algo como reuniao-20261218-cafe-esg). O mesmo assunto deve sempre ter o mesmo id.
+- titulo: frase de ação curta (ex.: "Responder convite do Café com ESG").
+- data: AAAA-MM-DD, só se houver prazo ou data de reunião.
+- hora: HH:MM, só se houver.
+- lista: "Trabalho".
+- etiqueta: opcional, no máximo 2 palavras.
+- origem: quem pediu e do que se trata, em uma frase.
+- notas: no máximo 2 frases com o essencial. Não copie o corpo do e-mail, não inclua valores, dados pessoais nem detalhes de contratos.
+- link: endereço do e-mail no Gmail, se disponível.
+- pai: deixe "". Só preencha se o assunto for desdobramento de outro item desta mesma lista (use o id dele) ou de uma tarefa que já existe no meu TaskList (use o título exato dela). Subtarefas devem ter ids como idpai-1, idpai-2.
+- assunto: assunto do e-mail.
+
+Não use travessão longo em nenhum texto. Use hífen (-) ou vírgula.`;
+let imp = {text:'', local:true, msg:'', err:false};
+function impCardHTML() {
+  return `<section class="card"><h2>Importar do Claude</h2>
+    <p>Cole aqui o resultado do Claude da empresa para criar tarefas e subtarefas, sem integração automática.</p>
+    ${(() => { const n = db.tasks.filter(t => t.local).length; return n ? `<div class="row"><span>Só neste aparelho</span><span>${n} ${n === 1 ? 'tarefa' : 'tarefas'}</span></div>` : ''; })()}
+    <div class="btns"><button class="btn primary sm" type="button" data-cmd="impopen">Importar do Claude</button></div></section>`;
+}
+function impOpen() { imp.msg = ''; imp.err = false; $('#imp').hidden = false; impRender(); }
+function impClose() { $('#imp').hidden = true; }
+function impRender() {
+  const b = $('#impBox'); if (!b) return;
+  b.innerHTML = `<h2 id="impTitle">Importar do Claude</h2>
+    <ol><li>Copie o pedido abaixo e cole no Claude da empresa, ajustando o período.</li><li>Copie a resposta dele (a lista em formato de código) e cole no campo.</li><li>Toque em Importar.</li></ol>
+    <div class="btns"><button class="btn ghost sm" type="button" data-icmd="copyprompt">Copiar pedido para o Claude</button></div>
+    <label class="sr" for="impText">Resposta do Claude</label>
+    <textarea id="impText" placeholder="Cole aqui a lista que o Claude devolveu" autocomplete="off" spellcheck="false">${esc(imp.text)}</textarea>
+    <label style="display:flex;gap:10px;align-items:flex-start;font-size:14px"><input type="checkbox" id="impLocal" ${imp.local ? 'checked' : ''} style="margin-top:3px"><span>Guardar só neste aparelho (não sincronizar com a nuvem)</span></label>
+    ${imp.msg ? `<div class="${imp.err ? 'inst-err' : 'inst-note'}">${esc(imp.msg).replace(/\n/g, '<br>')}</div>` : ''}
+    <div class="btns"><button class="btn primary" type="button" data-icmd="run">Importar</button><button class="btn ghost" type="button" data-icmd="close">Fechar</button></div>`;
+}
+function impParse(txt) {
+  let t = String(txt || '').replace(/```[a-zA-Z]*/g, '').trim();
+  const a = t.indexOf('['), z = t.lastIndexOf(']');
+  if (a >= 0 && z > a) t = t.slice(a, z + 1);
+  else { const o1 = t.indexOf('{'), o2 = t.lastIndexOf('}'); if (o1 >= 0 && o2 > o1) t = '[' + t.slice(o1, o2 + 1) + ']'; }
+  const v = JSON.parse(t);
+  if (!Array.isArray(v)) throw new Error('formato');
+  return v.filter(x => x && typeof x === 'object');
+}
+function impRun() {
+  const ta = $('#impText'); if (ta) imp.text = ta.value;
+  const lc = $('#impLocal'); if (lc) imp.local = lc.checked;
+  let items;
+  try { items = impParse(imp.text); } catch (e) { imp.err = true; imp.msg = 'Não consegui ler o texto. Cole exatamente a lista que o Claude devolveu, começando em [ e terminando em ].'; impRender(); return; }
+  if (!items.length) { imp.err = true; imp.msg = 'A lista veio vazia. Nada para importar.'; impRender(); return; }
+  if (items.length > 100) { imp.err = true; imp.msg = 'A lista tem mais de 100 itens. Peça ao Claude um período menor.'; impRender(); return; }
+  const r = duetApply(items, {local:imp.local});
+  if (r.made.length || r.upd.length || r.subs.length) { save(); render(); }
+  const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  const out = [];
+  if (r.made.length) out.push(pl(r.made.length, 'tarefa criada', 'tarefas criadas'));
+  if (r.subs.length) out.push(pl(r.subs.length, 'subtarefa criada', 'subtarefas criadas'));
+  if (r.upd.length) out.push(pl(r.upd.length, 'tarefa atualizada', 'tarefas atualizadas'));
+  if (!out.length) out.push('Nada novo: tudo já estava no app');
+  let msg = out.join(', ') + '.';
+  if (r.wait) msg += '\n' + pl(r.wait, 'subtarefa não foi importada', 'subtarefas não foram importadas') + ' porque a tarefa principal não existe. Importe a principal junto ou confira o título em "pai".';
+  if (r.syncedSubs) msg += '\n' + pl(r.syncedSubs, 'subtarefa entrou', 'subtarefas entraram') + ' em tarefas que já sincronizam com a nuvem, então elas também sincronizam.';
+  if (imp.local && r.made.length) msg += '\nTarefas novas ficam só neste aparelho.';
+  imp.err = false; imp.msg = msg; imp.text = ''; impRender();
+}
+$('#imp').addEventListener('click', e => {
+  if (e.target.id === 'imp') { impClose(); return; }
+  const b = e.target.closest('[data-icmd]'); if (!b) return;
+  const c = b.dataset.icmd;
+  if (c === 'close') impClose();
+  else if (c === 'run') impRun();
+  else if (c === 'copyprompt') copyText(IMP_PROMPT).then(ok => toast(ok ? 'Pedido copiado. Cole no Claude da empresa.' : 'Não consegui copiar o pedido.'));
+});
 function duetValid(u) { try { const x = new URL(u); return u.startsWith(DUET_PREFIX) && x.searchParams.get('k'); } catch (e) { return false; } }
 function duetSave() {
   const v = (($('#duUrl') || {}).value || '').trim();
@@ -3382,6 +3466,26 @@ function duetItemToSub(r) {
   parent.subtasks.push(x); touch(parent);
   return {madeSub:x, parent, moved:!!solta};
 }
+// Aplica linhas no formato da Caixa do Duet (usado pela planilha e pela importacao manual)
+function duetApply(items, opts) {
+  const done = [], made = [], upd = [], subs = [], movedN = [];
+  let wait = 0, syncedSubs = 0;
+  // primeiro as linhas sem pai, para a pai existir quando a subtarefa chegar
+  items.filter(it => !duetPaiOf(it)).concat(items.filter(it => duetPaiOf(it))).forEach(it => {
+    if (duetPaiOf(it)) {
+      const rs = duetItemToSub(it); if (rs === null) return;
+      if (rs.wait) { wait++; return; }
+      if (rs.madeSub) { subs.push(rs); if (rs.moved) movedN.push(rs); if (opts.local && !rs.parent.local) syncedSubs++; }
+      else if (rs.updSub && rs.ch) upd.push(rs.parent);
+      done.push(String(it.id)); return;
+    }
+    const res = duetItemToTask(it); if (res === null) return;
+    if (res.made) { if (opts.local) res.made.local = true; db.tasks.push(res.made); made.push(res.made); }
+    else if (res.upd && res.ch) upd.push(res.upd);
+    done.push(String(it.id));
+  });
+  return {done, made, upd, subs, movedN, wait, syncedSubs};
+}
 async function duetRun(manual) {
   if (!duet.url || duetBusy || !duetValid(duet.url)) return;
   if (!navigator.onLine) { if (manual) toast('Sem internet. Tente de novo quando voltar.'); return; }
@@ -3390,23 +3494,7 @@ async function duetRun(manual) {
     const r = await fetch(duet.url, {cache:'no-store'});
     const j = await r.json();
     if (!j || !j.ok) throw new Error(j && j.erro === 'chave' ? 'Chave incorreta. Confira o endereço.' : 'A planilha não respondeu.');
-    const done = [], made = [], upd = [], subs = [], movedN = [];
-    let wait = 0;
-    const items = (j.itens || []).slice(0, 50);
-    // primeiro as linhas sem pai, para a pai existir quando a subtarefa chegar
-    items.filter(it => !duetPaiOf(it)).concat(items.filter(it => duetPaiOf(it))).forEach(it => {
-      if (duetPaiOf(it)) {
-        const rs = duetItemToSub(it); if (rs === null) return;
-        if (rs.wait) { wait++; return; }
-        if (rs.madeSub) { subs.push(rs); if (rs.moved) movedN.push(rs); }
-        else if (rs.updSub && rs.ch) upd.push(rs.parent);
-        done.push(String(it.id)); return;
-      }
-      const res = duetItemToTask(it); if (res === null) return;
-      if (res.made) { db.tasks.push(res.made); made.push(res.made); }
-      else if (res.upd && res.ch) upd.push(res.upd);
-      done.push(String(it.id));
-    });
+    const ap = duetApply((j.itens || []).slice(0, 50), {}), {done, made, upd, subs, wait} = ap;
     if (made.length || upd.length || subs.length) { save(); render(); }
     if (done.length) { const u = new URL(duet.url); u.searchParams.set('feito', done.join(',')); await fetch(u.toString(), {cache:'no-store'}).catch(() => {}); }
     duet.total += made.length + subs.length; duet.last = Date.now(); duet.err = ''; duet.wait = wait; duetPersist();
@@ -4186,7 +4274,7 @@ $('#inst').addEventListener('click', async e => {
   // ---- envio das alterações deste aparelho
   function localChanges() {
     const ch = [], del = [], ids = new Set();
-    for (const t of db.tasks) { ids.add(t.id); const sh = st.shadow[t.id]; if (!sh || sh.d || sh.h !== hashTask(t)) ch.push(t); }
+    for (const t of db.tasks) { ids.add(t.id); if (t.local) continue; const sh = st.shadow[t.id]; if (!sh || sh.d || sh.h !== hashTask(t)) ch.push(t); }
     for (const id in st.shadow) if (!ids.has(id) && !st.shadow[id].d) del.push(id);
     const tr = new Set((db.trash || []).map(x => x.task.id)), purge = [];
     for (const id in st.shadow) { const x = st.shadow[id]; if (x.d && x.tr && !ids.has(id) && !tr.has(id)) purge.push(id); }
@@ -4229,7 +4317,7 @@ $('#inst').addEventListener('click', async e => {
   }
 
   // ---- anexos (Firebase Storage)
-  function allAtts() { const l = []; db.tasks.forEach(t => subAtts(t).forEach(a => l.push(a))); return l; }
+  function allAtts() { const l = []; db.tasks.forEach(t => { if (!t.local) subAtts(t).forEach(a => l.push(a)); }); return l; }
   async function filesLoop() {
     if (filesBusy || !user || !ad || !ad.storage || !ad.storage.ok() || st.storageErr) return;
     filesBusy = true;
