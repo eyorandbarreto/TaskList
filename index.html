@@ -932,7 +932,7 @@ html[data-dark="1"] .unr{border-color:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.12.0';
+const VERSION = '2.12.1';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -3297,7 +3297,17 @@ function duetFields(r) {
   return {title, list, listId, date, time, pr, tags, notes, link:mailUrl(r.link), subj:String(r.assunto || '').replace(/\s+/g, ' ').trim().slice(0, 200)};
 }
 // Linha com "pai" preenchido (id de outra linha) vira subtarefa da tarefa dt-<pai>
-function duetPaiOf(r) { const raw = duetClean(r.id), pai = duetClean(r.pai); return pai && pai !== raw ? pai : ''; }
+function duetPaiOf(r) { const raw = duetClean(r.id), pai = String(r.pai == null ? '' : r.pai).replace(/\s+/g, ' ').trim().slice(0, 200); return pai && duetClean(pai) !== raw ? pai : ''; }
+// pai pode ser o id de uma linha do Duet ou o titulo de uma tarefa aberta do app
+function duetFindParent(pai) {
+  const byId = find('dt-' + duetClean(pai));
+  if (byId) return {parent:byId};
+  if ((db.trash || []).some(x => x.task && x.task.id === 'dt-' + duetClean(pai))) return {trash:1};
+  const f = fold(pai).replace(/\s+/g, ' ');
+  const hit = db.tasks.filter(t => !t.done && fold(t.title).replace(/\s+/g, ' ') === f);
+  if (hit.length === 1) return {parent:hit[0]};
+  return hit.length > 1 ? {amb:1} : {};
+}
 function duetItemToTask(r) {
   const raw = duetClean(r.id);
   if (!raw) return null;
@@ -3327,13 +3337,19 @@ function duetItemToTask(r) {
 function duetItemToSub(r) {
   const raw = duetClean(r.id), pai = duetPaiOf(r);
   if (!raw || !pai) return null;
-  const sid = 'dt-' + raw, pid = 'dt-' + pai;
-  if ((db.trash || []).some(x => x.task && x.task.id === pid)) return {skip:1};
-  const parent = find(pid);
+  const sid = 'dt-' + raw;
+  const fp = duetFindParent(pai);
+  if (fp.trash) return {skip:1};
+  const parent = fp.parent;
   if (!parent) return {wait:1};
   const f = duetFields(r);
   const addLink = x => { if (f.link && !(x.links || []).some(l => l.url === f.link)) { x.links = x.links || []; x.links.push({id:'l-' + uid(), url:f.link, host:'mail.google.com'}); return true; } return false; };
-  let x = parent.subtasks.find(y => y.id === sid);
+  let x = parent.subtasks.find(y => y.id === sid), movedFrom = null;
+  if (!x) {
+    // ja existe dentro de outra tarefa: move para a pai certa, sem duplicar
+    const old = db.tasks.find(t => t !== parent && t.subtasks.some(y => y.id === sid));
+    if (old) { x = old.subtasks.find(y => y.id === sid); old.subtasks = old.subtasks.filter(y => y !== x); touch(old); parent.subtasks.push(x); touch(parent); movedFrom = old; }
+  }
   if (x) {
     let ch = false;
     const set = (k, v) => { if (x[k] !== v) { x[k] = v; ch = true; } };
@@ -3343,7 +3359,7 @@ function duetItemToSub(r) {
     if (f.notes) set('notes', f.notes);
     if (addLink(x)) ch = true;
     if (ch) touch(parent);
-    return {updSub:x, parent, ch};
+    return {updSub:x, parent, ch:ch || !!movedFrom};
   }
   const solta = find(sid);
   if (!f.title && !solta) return null;
@@ -3745,7 +3761,7 @@ const INST_PROMPT = `Crie, no meu Google Drive pessoal, uma planilha chamada "Ca
 
 Depois crie uma rotina que roda às 7:52, 11:52 e 16:52 (horário de Brasília), de segunda a sábado, exceto feriados nacionais. Em cada execução, leia apenas e-mails NÃO LIDOS dos últimos 3 dias da minha conta de trabalho. Ignore newsletters, propagandas e notificações automáticas. Crie uma linha somente quando o e-mail trouxer uma ação que eu precise tomar.
 
-Regras para gravar: apenas acrescente linhas, nunca apague nem altere linhas existentes. Preencha id (código único do e-mail), titulo (a ação em poucas palavras), data (AAAA-MM-DD, se houver prazo), hora (HH:MM, se houver), origem (quem enviou), conta ("empresa"), notas (resumo curto), status ("nova"), link (endereço do e-mail no Gmail, se disponível), pai (deixe vazio; só preencha com o id de outra linha desta planilha quando o e-mail for um desdobramento de uma tarefa já registrada, e nesse caso use ids no formato idpai-1, idpai-2 e assim por diante) e assunto (assunto do e-mail). Não repita ações já registradas. Não copie senhas nem códigos de acesso. Só me avise se houver falha. Quando terminar, me mostre o link da planilha.`;
+Regras para gravar: apenas acrescente linhas, nunca apague nem altere linhas existentes. Preencha id (código único do e-mail), titulo (a ação em poucas palavras), data (AAAA-MM-DD, se houver prazo), hora (HH:MM, se houver), origem (quem enviou), conta ("empresa"), notas (resumo curto), status ("nova"), link (endereço do e-mail no Gmail, se disponível), pai (deixe vazio, exceto quando o e-mail for um desdobramento de um assunto que já existe: se o assunto já é uma tarefa do TaskList, escreva o título exato dessa tarefa; se foi você quem criou a tarefa nesta planilha, escreva o id dela e use ids no formato idpai-1, idpai-2 e assim por diante) e assunto (assunto do e-mail). Não repita ações já registradas. Não copie senhas nem códigos de acesso. Só me avise se houver falha. Quando terminar, me mostre o link da planilha.`;
 let inst = {step:0, token:null, email:'', sheetId:'', scriptId:'', url:'', key:'', err:'', hint:'', busy:false, prog:[], prompt:INST_PROMPT};
 try { const r0 = JSON.parse(localStorage.getItem(INST_KEY) || 'null'); if (r0 && r0.scriptId && r0.url && r0.key) Object.assign(inst, {scriptId:r0.scriptId, url:r0.url, key:r0.key, email:r0.email || '', sheetId:r0.sheetId || '', step:4}); } catch (e) {}
 function instSave() { try { localStorage.setItem(INST_KEY, JSON.stringify({scriptId:inst.scriptId, url:inst.url, key:inst.key, email:inst.email, sheetId:inst.sheetId})); } catch (e) {} }
