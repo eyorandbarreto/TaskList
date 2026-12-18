@@ -90,6 +90,8 @@ h1{margin:2px 0 0;font-size:calc(24px * var(--fs,1));font-weight:800;letter-spac
 .sum-bar i{display:block;height:100%;background:var(--green);border-radius:999px;transition:width .3s}
 .sum-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
 .sum-cols span{display:block;font-size:calc(13px * var(--fs,1));color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sum-f{border:none;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}
+.sum-f.on{background:rgba(107,217,208,.2);border-radius:8px;margin:-4px -6px;padding:4px 6px}
 .sum-cols b{display:block;font-size:calc(18px * var(--fs,1));font-weight:700;margin-top:2px}
 .lseg{margin-top:14px;background:var(--seg);border-radius:15px;padding:4px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .lseg::-webkit-scrollbar{display:none}
@@ -169,6 +171,14 @@ html[data-dark="1"] .mail-btn{background:#2A3844;color:#6BD9D0}
 .task.done .t-time{color:var(--soft)}
 .st{font-size:calc(12px * var(--fs,1));font-weight:700;border-radius:7px;padding:3px 8px;white-space:nowrap;background:var(--pillN);color:var(--pillNt)}
 .st.alta{background:var(--pillA);color:var(--pillAt)}
+.st.doing{background:#DDF6F4;color:#1E4847}
+html[data-dark="1"] .st.doing{background:#1E4847;color:#CFF3EF}
+.doing-row{display:flex;align-items:center;justify-content:space-between;width:100%;background:var(--bg);border:none;border-radius:10px;padding:10px 12px;font-size:calc(14px * var(--fs,1));font-weight:700;color:var(--navy);margin-top:8px}
+.doing-row[hidden]{display:none}
+.doing-row .sw{width:42px;height:24px;border-radius:12px;background:#C9D1D6;display:flex;align-items:center;padding:0 3px;flex:none}
+.doing-row .sw i{width:18px;height:18px;border-radius:50%;background:#fff;display:block;transition:transform .15s}
+.doing-row[aria-pressed="true"] .sw{background:#5ECD7E}
+.doing-row[aria-pressed="true"] .sw i{transform:translateX(18px)}
 .st.late{background:var(--pillL);color:var(--late)}
 .t-meta .late{color:var(--late);font-weight:700}
 .p-alta{flex:none;background:var(--pillA);color:var(--pillAt);font-size:calc(11px * var(--fs,1));font-weight:800;border-radius:6px;padding:3px 7px}
@@ -964,7 +974,7 @@ html[data-dark="1"] .unr{border-color:#1C1C1E}
    Dados salvos no aparelho (localStorage). Sincronização: etapa 2 (Firebase).
    ===================================================================== */
 
-const VERSION = '2.14.1';
+const VERSION = '2.15.0';
 const MAX_DEPTH = 3;
 const KEY = 'lista.dados.v1';
 const OLD_KEY = 'pauta.dados.v1';
@@ -1513,14 +1523,15 @@ function counts() {
 function groupsFor(view) {
   let gs = groupsBase(view);
   const segOn = ui.seg && !ui.q && view === 'todas';
-  const dOn = view === 'todas' && !ui.q && ui.dfil !== 'todas' && !isBoard();
+  const aOn = view === 'todas' && !ui.q && ui.dfil === 'and';
+  const dOn = (view === 'todas' && !ui.q && ui.dfil !== 'todas' && !isBoard()) || aOn;
   if (!ui.tf.length && !segOn && !dOn) return gs;
   if (dOn) {
-    const keep = {hoje:['late', 'today'], amanha:['tomorrow'], d7:['late', 'today', 'tomorrow', 'next'], sem:['nodate']}[ui.dfil] || [];
+    const keep = {hoje:['late', 'today'], amanha:['tomorrow'], d7:['late', 'today', 'tomorrow', 'next'], sem:['nodate'], and:['late', 'today', 'tomorrow', 'next', 'nodate']}[ui.dfil] || [];
     gs = gs.filter(g => keep.includes(g.k));
     if (ui.dfil === 'd7') gs = gs.map(g => g.k === 'next' ? Object.assign({}, g, {tasks:g.tasks.filter(t => t.date <= addDays(today(), 7))}) : g);
   }
-  return gs.map(g => Object.assign({}, g, {tasks:g.tasks.filter(t => passTags(t) && (!segOn || t.listId === ui.seg)), empty:''}));
+  return gs.map(g => Object.assign({}, g, {tasks:g.tasks.filter(t => passTags(t) && (!segOn || t.listId === ui.seg) && (!aOn || t.doing)), empty:''}));
 }
 function groupsBase(view) {
   const t0 = today(), t1 = addDays(t0, 1), all = allItems();
@@ -1676,11 +1687,11 @@ function summaryHTML() {
     const dn = db.tasks.filter(t => t.done && t.listId === ui.seg && t.doneAt && ymd(new Date(t.doneAt)) === t0).length;
     const td = o.filter(t => t.date === t0).length, lt = o.filter(t => t.date && t.date < t0).length, wk = o.filter(t => t.date && t.date >= t0 && t.date <= addDays(t0, 6)).length;
     lbl = 'Em aberto em ' + l0.name; n = o.length; right = dn + (dn === 1 ? ' feita hoje' : ' feitas hoje'); pct = (td + lt + dn) ? Math.round(dn / (td + lt + dn) * 100) : 0;
-    cols = [['Atrasadas', lt], ['Hoje', td], ['7 dias', wk]];
+    cols = [['Atrasadas', lt], ['Hoje', td], ['7 dias', wk], ['Andamento', o.filter(t => t.doing).length, 'and']];
   } else if (ui.view === 'todas') {
     const cc = counts(), dn = db.tasks.filter(t => t.done && t.doneAt && ymd(new Date(t.doneAt)) === t0).length, tot = cc.today + cc.late + dn;
     lbl = 'Total em aberto'; n = cc.all; right = dn + (dn === 1 ? ' feita hoje' : ' feitas hoje'); pct = tot ? Math.round(dn / tot * 100) : 0;
-    cols = [['Atrasadas', cc.late], ['Hoje', cc.today], ['7 dias', cc.week]];
+    cols = [['Atrasadas', cc.late], ['Hoje', cc.today], ['7 dias', cc.week], ['Andamento', open.filter(t => t.doing).length, 'and']];
   } else if (ui.view === 'hoje' && !ui.day) {
     const pend = open.filter(t => t.date && t.date <= t0);
     const dn = doneT.filter(t => t.doneAt && ymd(new Date(t.doneAt)) === t0).length;
@@ -1707,13 +1718,13 @@ function summaryHTML() {
   return `<section class="sum" aria-label="Resumo"><div class="sum-lbl">${esc(lbl)}${ui.tf.length ? ' · ' + esc(ui.tf.map(dispName).join(' + ')) : ''}</div>
     <div class="sum-row"><div class="sum-big">${plural(n, 'tarefa', 'tarefas')}</div><div class="sum-right">${esc(right)}</div></div>
     <div class="sum-bar"><i style="width:${pct}%"></i></div>
-    <div class="sum-cols">${cols.map(([a, v]) => `<div><span>${esc(a)}</span><b>${v}</b></div>`).join('')}</div></section>`;
+    <div class="sum-cols" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(([a, v, f]) => f ? `<button type="button" class="sum-f ${ui.dfil === f ? 'on' : ''}" data-dfil="${f}" aria-pressed="${ui.dfil === f}" title="Em andamento"><span>${esc(a)}</span><b>${v}</b></button>` : `<div><span>${esc(a)}</span><b>${v}</b></div>`).join('')}</div></section>`;
 }
 function segHTML() {
   if (ui.q || ui.view !== 'todas') return '';
   if (ui.seg && !db.lists.find(l => l.id === ui.seg)) ui.seg = '';
-  const D = [['todas', 'Todas'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['d7', '7 dias'], ['sem', 'Sem data']];
-  let h = isBoard() ? '' : `<div class="dfil" role="group" aria-label="Filtrar por data"><span class="fl-lb">Data</span>${D.map(([k, n]) => `<button type="button" class="dchip" data-dfil="${k}" aria-pressed="${ui.dfil === k}">${n}</button>`).join('')}</div>`;
+  const D = [['todas', 'Todas'], ['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['d7', '7 dias'], ['sem', 'Sem data'], ['and', 'Em andamento']];
+  let h = isBoard() ? `<div class="dfil" role="group" aria-label="Filtrar por status"><span class="fl-lb">Status</span><button type="button" class="dchip" data-dfil="and" aria-pressed="${ui.dfil === 'and'}">Em andamento</button></div>` : `<div class="dfil" role="group" aria-label="Filtrar por data"><span class="fl-lb">Data</span>${D.map(([k, n]) => `<button type="button" class="dchip" data-dfil="${k}" aria-pressed="${ui.dfil === k}">${n}</button>`).join('')}</div>`;
   if (db.lists.length >= 2 && !isMobile()) h += `<div class="dfil" role="group" aria-label="Filtrar por lista"><span class="fl-lb">Lista</span><button type="button" class="dchip" data-seg="" aria-pressed="${!ui.seg}">Todas</button>${db.lists.map(l => `<button type="button" class="dchip" data-seg="${l.id}" aria-pressed="${ui.seg === l.id}">${esc(l.name)}</button>`).join('')}</div>`;
   return h;
 }
@@ -1768,9 +1779,10 @@ function rowHTML(t, showDate) {
   if (t.notes) meta.push(`<span>${I.note}</span>`);
   let st = '';
   if (!t.done) {
-    if (late) st = '<span class="st late">Atrasada</span>';
-    else if (t.priority === 'alta') st = '<span class="st alta">Alta</span>';
-    else if (t.time && t.reminderMin >= 0) st = '<span class="st">Lembrete</span>';
+    if (t.doing) st = '<span class="st doing">Em andamento</span>';
+    if (late) st += '<span class="st late">Atrasada</span>';
+    else if (t.priority === 'alta') st += '<span class="st alta">Alta</span>';
+    else if (t.time && t.reminderMin >= 0) st += '<span class="st">Lembrete</span>';
   }
   const [bb, bf] = badgeColors(l.color);
   const sidA = t.isSub ? ` data-sid="${t.sid}"` : '';
@@ -1919,6 +1931,7 @@ function cardHTML(t) {
   if (nl) m.push(`<span>${I.link}${nl}</span>`);
   if (t.notes) m.push(`<span>${I.note}</span>`);
   { const ml = mailLink(t, 't-mail', I.mail); if (ml) m.push(ml); }
+  if (t.doing && !t.done) m.push('<span class="chip-l" style="background:#DDF6F4;color:#1E4847">Em andamento</span>');
   if (t.priority === 'alta' && !t.done) m.push('<span class="chip-l" style="background:#F9DEDA;color:#A1301F">Alta</span>');
   if (!ui.view.startsWith('lista:') && db.lists.length > 1) m.push(`<span>${esc(l.name)}</span>`);
   const tg = t.tags.map(pathLabel).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -2223,6 +2236,7 @@ function renderDetail(force) {
     <div class="seg" role="group" aria-label="Prioridade" ${ui.detHide ? 'hidden' : ''}>
       ${['baixa', 'media', 'alta'].map(p => `<button type="button" class="${p}" data-p="${p}" aria-pressed="${t.priority === p}">${PRIO_LABEL[p]}</button>`).join('')}
     </div>
+    <button type="button" class="doing-row" data-doing="1" aria-pressed="${!!t.doing}" ${ui.detHide ? 'hidden' : ''}><span>Em andamento</span><span class="sw"><i></i></span></button>
     <div class="td-rows" ${ui.detHide ? 'hidden' : ''}>
       ${tfldHTML(t, 'date', false)}${tfldHTML(t, 'time', false)}${tfldHTML(t, 'reminderMin', false)}${tfldHTML(t, 'recur', false)}${tfldHTML(t, 'listId', false)}
       <div class="fld tags-row"><span class="fl">Etiquetas</span><div class="tg-body">
@@ -2749,7 +2763,7 @@ document.addEventListener('click', e => {
   const sg = e.target.closest('[data-seg]');
   if (sg) { ui.seg = sg.dataset.seg; renderHeader(); renderContent(); return; }
   const dfb = e.target.closest('[data-dfil]');
-  if (dfb) { ui.dfil = dfb.dataset.dfil; renderHeader(); renderContent(); return; }
+  if (dfb) { ui.dfil = (dfb.dataset.dfil === 'and' && ui.dfil === 'and') ? 'todas' : dfb.dataset.dfil; renderHeader(); renderContent(); return; }
   if (e.target.closest('[data-today]')) { ui.day = 0; renderHeader(); renderContent(); return; }
   const tf = e.target.closest('[data-tagf]');
   if (tf) {
@@ -2992,6 +3006,12 @@ detail.addEventListener('click', e => {
   if (lk) { const l = subLinks(t).find(y => y.id === lk.dataset.lnk); if (l) window.open(l.url, '_blank', 'noopener'); return; }
   const sc = e.target.closest('[data-sclear]');
   if (sc) { const x = t.subtasks[+sc.dataset.sclear]; if (x) { x.date = ''; x.time = ''; x.reminderMin = -1; x.snoozeUntil = 0; x.notifiedFor = ''; touch(t); save(); renderContent(); renderDetail(true); } return; }
+  const dg = e.target.closest('[data-doing]');
+  if (dg) {
+    t.doing = !t.doing; touch(t); save();
+    dg.setAttribute('aria-pressed', String(!!t.doing));
+    renderContent(); return;
+  }
   const p = e.target.closest('[data-p]');
   if (p) {
     t.priority = p.dataset.p; touch(t); save();
